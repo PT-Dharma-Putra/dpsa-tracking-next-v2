@@ -109,6 +109,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         allowedRoles: ['Super-Admin', 'Marketing'],
         items: [
           {
+            title: 'Parent Projects',
+            url: '/dashboard/projects-v2/parent-projects',
+          },
+          {
             title: 'Projects V2',
             url: '/dashboard/projects-v2/marketing',
           },
@@ -139,6 +143,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         url: '#',
         allowedRoles: ['Super-Admin', 'Studio'],
         items: [
+          {
+            title: 'Order Desain',
+            url: '/dashboard/projects-v2/order-desain',
+          },
           {
             title: 'Desainer',
             url: '/dashboard/projects-v2/perintah-kerja',

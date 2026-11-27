@@ -461,7 +461,6 @@ export default function RekapOrderGambarPage() {
               <TableRow>
                 <TableHead className='whitespace-nowrap text-xs font-bold text-neutral-700'>No Order</TableHead>
                 <TableHead className='whitespace-nowrap text-xs font-bold text-neutral-700'>Tanggal Order</TableHead>
-                <TableHead className='whitespace-nowrap text-xs font-bold text-neutral-700'>Jenis</TableHead>
                 <TableHead className='whitespace-nowrap text-xs font-bold text-neutral-700'>Metode</TableHead>
                 <TableHead className='min-w-[220px] text-xs font-bold text-neutral-700'>Detail Pekerjaan</TableHead>
                 <TableHead className='whitespace-nowrap text-xs font-bold text-neutral-700'>Prioritas</TableHead>
@@ -521,13 +520,6 @@ export default function RekapOrderGambarPage() {
                         </span>
                       </TableCell>
 
-                      {/* 3. Jenis */}
-                      <TableCell className='text-xs align-top py-3 whitespace-nowrap'>
-                        <span className='font-semibold text-neutral-700'>
-                          {getJenisOrderLabel(order.jenis_order)}
-                        </span>
-                      </TableCell>
-
                       {/* 4. Metode */}
                       <TableCell className='text-xs align-top py-3 whitespace-nowrap'>
                         <span
@@ -543,7 +535,7 @@ export default function RekapOrderGambarPage() {
                       </TableCell>
 
                       {/* 5. Detail Pekerjaan */}
-                      <TableCell className='text-xs align-top py-3 min-w-[220px] max-w-[320px]'>
+                      <TableCell className='text-xs align-top py-3 min-w-[120px] max-w-[220px]'>
                         <p
                           className='line-clamp-2 text-neutral-700 text-xs leading-snug'
                           title={order.detail_pekerjaan || undefined}
