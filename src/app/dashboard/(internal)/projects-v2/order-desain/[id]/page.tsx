@@ -454,7 +454,7 @@ export default function OrderDesainDetailPage() {
               className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs"
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-              Tambah Progres
+              Tambah Data
             </Button>
           </div>
         </CardHeader>
@@ -829,12 +829,12 @@ export default function OrderDesainDetailPage() {
               <Input
                 id="edit-file-desain"
                 type="file"
-                accept=".zip,.rar,.pdf,.jpg,.jpeg,.png"
+                accept=".pdf"
                 onChange={(e) => setEditFile(e.target.files?.[0] || null)}
                 className="h-9 text-xs cursor-pointer file:text-xs"
               />
               <p className="text-[11px] text-slate-400">
-                Pilih file baru jika ingin mengganti file desain sebelumnya (ZIP, RAR, PDF, JPG, PNG).
+                Pilih file baru jika ingin mengganti file desain sebelumnya (PDF).
               </p>
             </div>
 
@@ -868,7 +868,7 @@ export default function OrderDesainDetailPage() {
               disabled={updateProgresMutation.isPending}
             >
               <Pencil className="h-3.5 w-3.5 mr-1.5" />
-              {updateProgresMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}
+              {updateProgresMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </DialogFooter>
         </DialogContent>

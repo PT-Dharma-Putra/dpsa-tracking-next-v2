@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
@@ -10,7 +11,7 @@ import {
   Plus,
   Search,
   Eye,
-  Edit2,
+  Pencil,
   Trash2,
   RefreshCw,
   Building2,
@@ -22,6 +23,7 @@ import {
   ChevronsUpDown,
   Loader2,
   Calendar,
+  MoreHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -85,9 +87,17 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 export default function ParentProjectsPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   // Search & Filter State
@@ -318,7 +328,7 @@ export default function ParentProjectsPage() {
             className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm flex items-center gap-1.5 shrink-0 text-sm h-9"
           >
             <Plus className="h-4 w-4" />
-            Tambah Parent Project
+            Tambah Data
           </Button>
         </div>
 
@@ -328,14 +338,14 @@ export default function ParentProjectsPage() {
             <TableHeader className="bg-slate-50/80">
               <TableRow className="border-b border-slate-200">
                 <TableHead className="w-[50px] text-center font-bold text-slate-700">No</TableHead>
-                <TableHead className="min-w-[200px] font-bold text-slate-700">Nama Parent Project</TableHead>
+                <TableHead className="min-w-[200px] font-bold text-slate-700">Nama</TableHead>
                 <TableHead className="min-w-[160px] font-bold text-slate-700">Client</TableHead>
-                <TableHead className="text-center font-bold text-slate-700">Pakai Desain</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700">Tanggal Order</TableHead>
+                <TableHead className="text-center font-bold text-slate-700">Pakai Desain</TableHead>
                 <TableHead className="min-w-[140px] font-bold text-slate-700">Status Desain</TableHead>
                 <TableHead className="text-center font-bold text-slate-700">Sub-Projek</TableHead>
                 <TableHead className="min-w-[200px] font-bold text-slate-700">Keterangan</TableHead>
-                <TableHead className="w-[120px] text-center font-bold text-slate-700">Aksi</TableHead>
+                <TableHead className="w-[80px] text-center font-bold text-slate-700">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -393,6 +403,18 @@ export default function ParentProjectsPage() {
                         </div>
                       </TableCell>
 
+                      {/* Tanggal Order */}
+                      <TableCell className="text-xs text-slate-700 font-medium">
+                        {item.tanggal_order ? (
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3 text-slate-400 shrink-0" />
+                            <span>{format(new Date(item.tanggal_order), 'dd MMM yyyy', { locale: localeId })}</span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 italic">-</span>
+                        )}
+                      </TableCell>
+
                       {/* Pakai Desain */}
                       <TableCell className="text-center">
                         {item.pakai_desain ? (
@@ -403,18 +425,6 @@ export default function ParentProjectsPage() {
                           <Badge variant="outline" className="text-slate-500 border-slate-200 text-xs">
                             Tidak
                           </Badge>
-                        )}
-                      </TableCell>
-
-                      {/* Tanggal Order */}
-                      <TableCell className="text-xs text-slate-700 font-medium">
-                        {item.tanggal_order ? (
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3 text-slate-400 shrink-0" />
-                            <span>{format(new Date(item.tanggal_order), 'dd MMM yyyy', { locale: localeId })}</span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 italic">-</span>
                         )}
                       </TableCell>
 
@@ -470,31 +480,38 @@ export default function ParentProjectsPage() {
 
                       {/* Aksi */}
                       <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <Link href={`/dashboard/projects-v2/parent-projects/${item.id}`}>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50" title="Buka Detail">
-                              <Eye className="h-4 w-4" />
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Buka menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
                             </Button>
-                          </Link>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-amber-600 hover:text-amber-800 hover:bg-amber-50"
-                            onClick={() => openEditDialog(item)}
-                            title="Edit"
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-rose-600 hover:text-rose-800 hover:bg-rose-50"
-                            onClick={() => setDeleteId(item.id)}
-                            title="Hapus"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() => router.push(`/dashboard/projects-v2/parent-projects/${item.id}`)}
+                              className="cursor-pointer"
+                            >
+                              <Eye className="mr-2 h-4 w-4" />
+                              Detail
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => openEditDialog(item)}
+                              className="cursor-pointer"
+                            >
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-red-600 focus:text-red-600 cursor-pointer"
+                              onClick={() => setDeleteId(item.id)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Hapus
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   );
