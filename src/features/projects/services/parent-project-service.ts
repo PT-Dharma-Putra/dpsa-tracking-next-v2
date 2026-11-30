@@ -96,6 +96,17 @@ export interface OrderDesainProgresItem {
   keterangan?: string | null;
   file_revisi?: string | null;
   file_revisi_url?: string | null;
+  status_approval?: 'review' | 'revisi' | 'acc';
+  file_acc?: string | null;
+  file_acc_url?: string | null;
+  tanggal_approval?: string | null;
+  approved_by?: number | null;
+  approved_by_user?: {
+    id: number;
+    name: string;
+  } | null;
+  catatan_approval?: string | null;
+  lama_hari_review?: number | null;
   user_id: number;
   created_at: string;
   updated_at: string;

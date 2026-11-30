@@ -93,6 +93,19 @@ export default function OrderDesainDetailPage() {
   const [progresFile, setProgresFile] = React.useState<File | null>(null);
   const [progresKeterangan, setProgresKeterangan] = React.useState('');
 
+  // Review & Approval Progres Modal State
+  const [approvalModalProgres, setApprovalModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
+  const [approvalDecision, setApprovalDecision] = React.useState<'revisi' | 'acc'>('acc');
+  const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
+  const [approvalCatatan, setApprovalCatatan] = React.useState('');
+
+  const handleOpenApprovalModal = (item: OrderDesainProgresItem) => {
+    setApprovalModalProgres(item);
+    setApprovalDecision(item.status_approval === 'revisi' ? 'revisi' : 'acc');
+    setApprovalCatatan(item.catatan_approval || '');
+    setApprovalFile(null);
+  };
+
   // Upload Revisi PDF Modal State
   const [revisiModalProgres, setRevisiModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
   const [revisiPdfFile, setRevisiPdfFile] = React.useState<File | null>(null);
@@ -197,6 +210,35 @@ export default function OrderDesainDetailPage() {
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || err.message || 'Gagal mengunggah file revisi');
+    },
+  });
+
+  // Mutation: Submit Review & Approval Progres
+  const submitApprovalMutation = useMutation({
+    mutationFn: () => {
+      if (!approvalModalProgres) throw new Error('Data progres tidak ditemukan');
+      if (approvalDecision === 'revisi' && !approvalModalProgres.file_revisi && !approvalFile) {
+        throw new Error('File PDF catatan revisi wajib diunggah');
+      }
+      if (approvalDecision === 'acc' && !approvalModalProgres.file_acc && !approvalFile) {
+        throw new Error('File bukti tanda tangan ACC wajib diunggah');
+      }
+      return orderDesainService.submitApproval(approvalModalProgres.id, {
+        status_approval: approvalDecision,
+        file: approvalFile,
+        catatan_approval: approvalCatatan.trim() || null,
+      });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['order-desain-detail', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
+      toast.success(data?.message || 'Approval progres berhasil disimpan');
+      setApprovalModalProgres(null);
+      setApprovalFile(null);
+      setApprovalCatatan('');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || err.message || 'Gagal menyimpan approval');
     },
   });
 
@@ -546,20 +588,22 @@ export default function OrderDesainDetailPage() {
               <TableHeader className="bg-slate-50/50">
                 <TableRow className="border-b border-slate-200">
                   <TableHead className="w-[50px] text-center font-bold text-slate-700 text-xs">No</TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Progres</TableHead>
-                  <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
-                  <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">File Desain</TableHead>
-                  <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">File Revisi (PDF)</TableHead>
-                  <TableHead className="min-w-[200px] font-bold text-slate-700 text-xs">Keterangan</TableHead>
-                  <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Pengunggah</TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Tanggal Submit</TableHead>
-                  <TableHead className="w-[90px] text-center font-bold text-slate-700 text-xs">Aksi</TableHead>
+                  <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tahap</TableHead>
+                  <TableHead className="min-w-[170px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
+                  <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">File Desain</TableHead>
+                  <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tanggal Submit</TableHead>
+                  <TableHead className="min-w-[110px] font-bold text-slate-700 text-xs">Lama Review</TableHead>
+                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Status Approval</TableHead>
+                  <TableHead className="min-w-[190px] font-bold text-slate-700 text-xs">Berkas Bukti (Revisi / ACC)</TableHead>
+                  <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">Keterangan</TableHead>
+                  <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Pengunggah</TableHead>
+                  <TableHead className="w-[80px] text-center font-bold text-slate-700 text-xs">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {historyList.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-10 text-slate-400 text-xs">
+                    <TableCell colSpan={11} className="text-center py-10 text-slate-400 text-xs">
                       <Clock className="h-8 w-8 text-slate-300 mx-auto mb-2" />
                       Belum ada history progres desain. Klik tombol "Tambah Data" di atas untuk mengunggah Desain Pertama.
                     </TableCell>
@@ -608,62 +652,6 @@ export default function OrderDesainDetailPage() {
                         )}
                       </TableCell>
 
-                      {/* Kolom File Revisi (PDF) */}
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {item.file_revisi_url ? (
-                            <div className="flex items-center gap-1.5">
-                              <a
-                                href={item.file_revisi_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline text-xs"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                                Lihat PDF
-                              </a>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
-                                onClick={() => {
-                                  setRevisiModalProgres(item);
-                                  setRevisiPdfFile(null);
-                                }}
-                                title="Ganti File Revisi"
-                              >
-                                Ubah
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50"
-                              onClick={() => {
-                                setRevisiModalProgres(item);
-                                setRevisiPdfFile(null);
-                              }}
-                            >
-                              <Upload className="h-3 w-3 mr-1" />
-                              Upload PDF Revisi
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Keterangan */}
-                      <TableCell className="max-w-[220px] text-slate-700">
-                        <p className="line-clamp-2" title={item.keterangan || ''}>
-                          {item.keterangan || '-'}
-                        </p>
-                      </TableCell>
-
-                      {/* Pengunggah */}
-                      <TableCell className="text-slate-700 font-medium">
-                        {item.user?.name || '-'}
-                      </TableCell>
-
                       {/* Tanggal Submit */}
                       <TableCell className="text-slate-600 whitespace-nowrap">
                         {item.created_at ? (
@@ -678,6 +666,140 @@ export default function OrderDesainDetailPage() {
                         ) : (
                           <span className="text-slate-400 italic">-</span>
                         )}
+                      </TableCell>
+
+                      {/* Lama Review */}
+                      <TableCell>
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                          <Clock className="h-3 w-3 text-slate-500" />
+                          <span>{item.lama_hari_review ?? 0} Hari</span>
+                        </div>
+                      </TableCell>
+
+                      {/* Status Approval */}
+                      <TableCell>
+                        {item.status_approval === 'acc' ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            ACC
+                          </Badge>
+                        ) : item.status_approval === 'revisi' ? (
+                          <Badge className="bg-rose-50 text-rose-700 border-rose-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                            <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                            Revisi
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 font-medium text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                            <Clock className="h-3.5 w-3.5 text-amber-600" />
+                            Sedang di Review
+                          </Badge>
+                        )}
+                      </TableCell>
+
+                      {/* Berkas Bukti (Revisi / ACC) */}
+                      <TableCell>
+                        <div className="space-y-1">
+                          {item.status_approval === 'acc' ? (
+                            item.file_acc_url ? (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <a
+                                  href={item.file_acc_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline text-xs"
+                                >
+                                  <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                  Lihat File ACC
+                                </a>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
+                                  onClick={() => handleOpenApprovalModal(item)}
+                                  title="Ubah Berkas / Keputusan"
+                                >
+                                  Ubah
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-[11px] px-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                onClick={() => handleOpenApprovalModal(item)}
+                              >
+                                <Upload className="h-3 w-3 mr-1" />
+                                Upload File ACC
+                              </Button>
+                            )
+                          ) : item.status_approval === 'revisi' ? (
+                            item.file_revisi_url ? (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <a
+                                  href={item.file_revisi_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline text-xs"
+                                >
+                                  <FileText className="h-3.5 w-3.5 text-rose-600" />
+                                  Lihat PDF Revisi
+                                </a>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
+                                  onClick={() => handleOpenApprovalModal(item)}
+                                  title="Ubah Berkas / Keputusan"
+                                >
+                                  Ubah
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50"
+                                onClick={() => handleOpenApprovalModal(item)}
+                              >
+                                <Upload className="h-3 w-3 mr-1" />
+                                Upload PDF Revisi
+                              </Button>
+                            )
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-[11px] px-2.5 font-medium text-amber-700 border-amber-300 hover:bg-amber-50"
+                              onClick={() => handleOpenApprovalModal(item)}
+                            >
+                              <FileCheck className="h-3 w-3 mr-1" />
+                              Review Progres
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      {/* Keterangan */}
+                      <TableCell className="max-w-[220px] text-slate-700">
+                        <div className="space-y-1">
+                          {item.keterangan ? (
+                            <p className="line-clamp-2" title={item.keterangan}>
+                              {item.keterangan}
+                            </p>
+                          ) : (
+                            <span className="text-slate-400 italic">-</span>
+                          )}
+                          {item.catatan_approval && (
+                            <div className="text-[11px] text-slate-500 bg-slate-50 p-1.5 rounded border border-slate-150">
+                              <span className="font-semibold text-slate-700">Catatan Review:</span> {item.catatan_approval}
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      {/* Pengunggah */}
+                      <TableCell className="text-slate-700 font-medium">
+                        {item.user?.name || '-'}
                       </TableCell>
 
                       {/* Kolom Aksi */}
@@ -822,6 +944,259 @@ export default function OrderDesainDetailPage() {
             >
               <Upload className="h-4 w-4 mr-1.5" />
               {uploadProgresMutation.isPending ? 'Menyimpan...' : 'Submit'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Review & Approval Progres Desain */}
+      <Dialog
+        open={approvalModalProgres !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setApprovalModalProgres(null);
+            setApprovalFile(null);
+            setApprovalCatatan('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-900">
+              <FileCheck className="h-5 w-5 text-indigo-600" />
+              Review & Approval Progres - {approvalModalProgres?.nama_tahap}
+            </DialogTitle>
+            <DialogDescription>
+              Tentukan status review progres desain ini apakah Revisi atau ACC (Disetujui).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2 text-sm">
+            {/* Info Tahap & Tanggal Submit */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Tahap:</span>
+                <span className="font-semibold text-slate-800">{approvalModalProgres?.nama_tahap}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Tanggal Submit:</span>
+                <span className="font-medium text-slate-700">
+                  {approvalModalProgres?.created_at
+                    ? format(new Date(approvalModalProgres.created_at), 'dd MMMM yyyy HH:mm', { locale: localeId }) + ' WIB'
+                    : '-'}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Lama Waktu Review:</span>
+                <span className="font-semibold text-indigo-600">
+                  {approvalModalProgres?.lama_hari_review ?? 0} Hari
+                </span>
+              </div>
+            </div>
+
+            {/* Decision selector (Radio Cards) */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold text-slate-700">
+                Keputusan Review <span className="text-rose-500">*</span>
+              </Label>
+              <div className="grid grid-cols-2 gap-3">
+                {/* Revisi Card */}
+                <div
+                  onClick={() => {
+                    setApprovalDecision('revisi');
+                    setApprovalFile(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer p-3.5 rounded-lg border-2 transition-all flex flex-col gap-1.5",
+                    approvalDecision === 'revisi'
+                      ? "border-rose-500 bg-rose-50/50 shadow-sm"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-rose-700 flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4 text-rose-600" />
+                      Revisi
+                    </span>
+                    <input
+                      type="radio"
+                      name="approvalDecision"
+                      checked={approvalDecision === 'revisi'}
+                      onChange={() => {}}
+                      className="text-rose-600"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    Perlu perbaikan. Wajib upload berkas PDF catatan revisi.
+                  </p>
+                </div>
+
+                {/* ACC Card */}
+                <div
+                  onClick={() => {
+                    setApprovalDecision('acc');
+                    setApprovalFile(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer p-3.5 rounded-lg border-2 transition-all flex flex-col gap-1.5",
+                    approvalDecision === 'acc'
+                      ? "border-emerald-500 bg-emerald-50/50 shadow-sm"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-emerald-700 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      ACC (Disetujui)
+                    </span>
+                    <input
+                      type="radio"
+                      name="approvalDecision"
+                      checked={approvalDecision === 'acc'}
+                      onChange={() => {}}
+                      className="text-emerald-600"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    Desain disetujui klien. Order otomatis menjadi Selesai.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Dynamic File Upload */}
+            {approvalDecision === 'revisi' ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="file-revisi-input" className="text-xs font-semibold text-slate-700">
+                  Upload File PDF Catatan Revisi{' '}
+                  {!approvalModalProgres?.file_revisi && <span className="text-rose-500">*</span>}
+                </Label>
+                {approvalModalProgres?.file_revisi_url && (
+                  <div className="text-xs text-slate-500 mb-1 flex items-center gap-1.5">
+                    <span>File revisi saat ini:</span>
+                    <a
+                      href={approvalModalProgres.file_revisi_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-rose-600 hover:underline font-semibold inline-flex items-center gap-1"
+                    >
+                      <FileText className="h-3 w-3" /> Lihat PDF
+                    </a>
+                  </div>
+                )}
+                <Input
+                  id="file-revisi-input"
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) => setApprovalFile(e.target.files?.[0] || null)}
+                  className="text-xs file:text-xs"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Hanya berkas format PDF (Maks. 20MB) berisi catatan koreksi dari klien atau marketing.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label htmlFor="file-acc-input" className="text-xs font-semibold text-slate-700">
+                  Upload Berkas Desain Tanda Tangan ACC{' '}
+                  {!approvalModalProgres?.file_acc && <span className="text-rose-500">*</span>}
+                </Label>
+                {approvalModalProgres?.file_acc_url && (
+                  <div className="text-xs text-slate-500 mb-1 flex items-center gap-1.5">
+                    <span>File ACC saat ini:</span>
+                    <a
+                      href={approvalModalProgres.file_acc_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-600 hover:underline font-semibold inline-flex items-center gap-1"
+                    >
+                      <Download className="h-3 w-3" /> Unduh Berkas ACC
+                    </a>
+                  </div>
+                )}
+                <Input
+                  id="file-acc-input"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onChange={(e) => setApprovalFile(e.target.files?.[0] || null)}
+                  className="text-xs file:text-xs"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Berkas PDF, JPG, atau PNG yang memuat bukti tanda tangan ACC (Maks. 50MB).
+                </p>
+              </div>
+            )}
+
+            {/* Catatan Approval */}
+            <div className="space-y-1.5">
+              <Label htmlFor="catatan-approval-input" className="text-xs font-semibold text-slate-700">
+                Catatan / Keterangan Approval <span className="text-slate-400 font-normal">(Opsional)</span>
+              </Label>
+              <Textarea
+                id="catatan-approval-input"
+                rows={3}
+                placeholder={
+                  approvalDecision === 'revisi'
+                    ? 'Tuliskan poin penting revisi atau instruksi tambahan...'
+                    : 'Tuliskan catatan persetujuan ACC klien...'
+                }
+                value={approvalCatatan}
+                onChange={(e) => setApprovalCatatan(e.target.value)}
+                className="text-xs"
+              />
+            </div>
+
+            {/* Alert info if ACC */}
+            {approvalDecision === 'acc' && (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-800 flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold">Konfirmasi Penyelesaian:</span> Memilih status <b>ACC</b> akan secara otomatis mengubah status Order Desain ini menjadi <b className="text-emerald-900">Selesai</b>.
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setApprovalModalProgres(null);
+                setApprovalFile(null);
+                setApprovalCatatan('');
+              }}
+              disabled={submitApprovalMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              className={cn(
+                "text-white",
+                approvalDecision === 'acc'
+                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  : "bg-rose-600 hover:bg-rose-700"
+              )}
+              onClick={() => {
+                if (approvalDecision === 'revisi' && !approvalModalProgres?.file_revisi && !approvalFile) {
+                  toast.error('File PDF catatan revisi wajib diunggah');
+                  return;
+                }
+                if (approvalDecision === 'acc' && !approvalModalProgres?.file_acc && !approvalFile) {
+                  toast.error('File bukti tanda tangan ACC wajib diunggah');
+                  return;
+                }
+                submitApprovalMutation.mutate();
+              }}
+              disabled={submitApprovalMutation.isPending}
+            >
+              <Check className="h-4 w-4 mr-1.5" />
+              {submitApprovalMutation.isPending
+                ? 'Menyimpan...'
+                : approvalDecision === 'acc'
+                ? 'Setujui & Selesaikan (ACC)'
+                : 'Simpan Catatan Revisi'}
             </Button>
           </DialogFooter>
         </DialogContent>

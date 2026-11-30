@@ -190,4 +190,36 @@ export const orderDesainService = {
     );
     return data;
   },
+
+  submitApproval: async (
+    progresId: number,
+    payload: {
+      status_approval: 'revisi' | 'acc';
+      file?: File | null;
+      catatan_approval?: string | null;
+    }
+  ) => {
+    const formData = new FormData();
+    formData.append('status_approval', payload.status_approval);
+    if (payload.status_approval === 'revisi' && payload.file) {
+      formData.append('file_revisi', payload.file);
+    }
+    if (payload.status_approval === 'acc' && payload.file) {
+      formData.append('file_acc', payload.file);
+    }
+    if (payload.catatan_approval) {
+      formData.append('catatan_approval', payload.catatan_approval);
+    }
+
+    const { data } = await apiClient.post(
+      `/order-desain-progres/${progresId}/approval`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return data;
+  },
 };
