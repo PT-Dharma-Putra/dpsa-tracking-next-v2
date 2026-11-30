@@ -47,8 +47,12 @@ export interface OrderDesainItem {
   parent_project_id: number;
   user_id: number;
   penerima_id?: number | null;
+  pic_desainer?: number[] | null;
+  desainer_list?: Array<{ id: number; name: string }>;
   target_selesai: string | null;
+  target_acuan?: string | null;
   prioritas: '1' | '2' | string;
+  standar_baru?: boolean;
   detail_pekerjaan?: string | null;
   catatan_pengirim?: string | null;
   catatan_penerima?: string | null;

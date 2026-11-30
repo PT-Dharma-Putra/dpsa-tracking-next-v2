@@ -58,7 +58,14 @@ export default function OrderDesainStudioPage() {
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
   const [prioritasFilter, setPrioritasFilter] = React.useState('all');
+  const [picDesainerFilter, setPicDesainerFilter] = React.useState('all');
   const [page, setPage] = React.useState(1);
+
+  // Fetch Designers for Filter
+  const { data: designers = [] } = useQuery({
+    queryKey: ['order-desain-designers'],
+    queryFn: () => orderDesainService.getDesigners(),
+  });
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -75,6 +82,7 @@ export default function OrderDesainStudioPage() {
     search: debouncedSearch || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
     prioritas: prioritasFilter !== 'all' ? prioritasFilter : undefined,
+    pic_desainer: picDesainerFilter !== 'all' ? picDesainerFilter : undefined,
   };
 
   const { data, isLoading, refetch } = useQuery({
@@ -184,9 +192,9 @@ export default function OrderDesainStudioPage() {
       <Card className="border-slate-200 shadow-sm bg-white overflow-hidden">
         {/* Card Header / Toolbar */}
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 max-w-2xl">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 max-w-4xl flex-wrap">
             {/* Search Input */}
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
                 placeholder="Cari nomor order, parent project, atau client..."
@@ -200,7 +208,7 @@ export default function OrderDesainStudioPage() {
             </div>
 
             {/* Filter Status */}
-            <div className="w-full sm:w-[160px] shrink-0">
+            <div className="w-full sm:w-[150px] shrink-0">
               <Select
                 value={statusFilter}
                 onValueChange={(val) => {
@@ -221,7 +229,7 @@ export default function OrderDesainStudioPage() {
             </div>
 
             {/* Filter Prioritas */}
-            <div className="w-full sm:w-[160px] shrink-0">
+            <div className="w-full sm:w-[150px] shrink-0">
               <Select
                 value={prioritasFilter}
                 onValueChange={(val) => {
@@ -239,6 +247,29 @@ export default function OrderDesainStudioPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Filter PIC Desainer */}
+            <div className="w-full sm:w-[160px] shrink-0">
+              <Select
+                value={picDesainerFilter}
+                onValueChange={(val) => {
+                  setPicDesainerFilter(val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="h-9 text-sm border-slate-200">
+                  <SelectValue placeholder="PIC Desainer" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Desainer</SelectItem>
+                  {designers.map((d: any) => (
+                    <SelectItem key={d.id} value={d.id.toString()}>
+                      {d.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
 
@@ -253,9 +284,10 @@ export default function OrderDesainStudioPage() {
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Jenis Order</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Prioritas</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Tanggal Order</TableHead>
+                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Acuan</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Selesai</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Status</TableHead>
-                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">PIC Studio</TableHead>
+                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">PIC Desainer</TableHead>
                 <TableHead className="w-[100px] font-bold text-slate-700 text-xs text-center">Status Order</TableHead>
                 <TableHead className="w-[140px] font-bold text-slate-700 text-xs text-center">Aksi</TableHead>
               </TableRow>
@@ -263,7 +295,7 @@ export default function OrderDesainStudioPage() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={10} className="h-40 text-center">
+                  <TableCell colSpan={13} className="h-40 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
                       <RefreshCw className="h-6 w-6 animate-spin text-indigo-600" />
                       <p className="text-sm">Memuat daftar order desain...</p>
@@ -272,7 +304,7 @@ export default function OrderDesainStudioPage() {
                 </TableRow>
               ) : orders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={10} className="h-40 text-center">
+                  <TableCell colSpan={13} className="h-40 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
                       <Palette className="h-8 w-8 text-slate-300" />
                       <p className="text-sm font-medium text-slate-600">Tidak ada order desain</p>
@@ -349,15 +381,19 @@ export default function OrderDesainStudioPage() {
                           </div>
                         </div>
                       </TableCell>
-                      {/* No Order */}
+                      {/* Prioritas */}
                       <TableCell>
                         <div className="space-y-1">
                           <div className="flex items-center gap-1 flex-wrap">
-                            {isUrgent && (
+                            {isUrgent ? (
                               <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
-                                URGENT
+                                Mendesak
                               </Badge>
-                            )}
+                            ) : (
+                              <Badge className="bg-slate-50 text-slate-700 border-slate-200 text-[10px] font-medium">
+                                Biasa
+                              </Badge>  
+                            ) }
                           </div>
                         </div>
                       </TableCell>
@@ -369,6 +405,17 @@ export default function OrderDesainStudioPage() {
                           : item.created_at
                           ? format(new Date(item.created_at), 'dd MMM yyyy', { locale: localeId })
                           : '-'}
+                      </TableCell>
+
+                      {/* Target Acuan */}
+                      <TableCell className="text-xs text-slate-600 whitespace-nowrap">
+                        {item.target_acuan ? (
+                          <span className="font-medium text-slate-700">
+                            {format(new Date(item.target_acuan), 'dd MMM yyyy', { locale: localeId })}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 italic">-</span>
+                        )}
                       </TableCell>
 
                       {/* Target Selesai */}
@@ -413,9 +460,18 @@ export default function OrderDesainStudioPage() {
 
                       {/* PIC Studio */}
                       <TableCell className="text-xs">
-                        {item.penerima?.name ? (
+                        {item.desainer_list && item.desainer_list.length > 0 ? (
+                          <div className="space-y-0.5">
+                            <span className="font-medium text-slate-700 flex items-center gap-1">
+                              <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
+                              <span className="truncate max-w-[150px]" title={item.desainer_list.map((d) => d.name).join(', ')}>
+                                {item.desainer_list.map((d) => d.name).join(', ')}
+                              </span>
+                            </span>
+                          </div>
+                        ) : item.penerima?.name ? (
                           <span className="font-medium text-slate-700 flex items-center gap-1">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                            <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
                             {item.penerima.name}
                           </span>
                         ) : (
@@ -443,25 +499,15 @@ export default function OrderDesainStudioPage() {
 
                       {/* Aksi */}
                       <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {item.status === 'Pending' && !item.penerima_id && (
-                            <Button
-                              size="sm"
-                              className="h-7 text-[11px] px-2 bg-emerald-600 hover:bg-emerald-700 text-white"
-                              onClick={() => terimaMutation.mutate(item.id)}
-                              disabled={terimaMutation.isPending}
-                            >
-                              Terima
-                            </Button>
-                          )}
+                        <div className="flex items-center justify-center">
                           <Link href={`/dashboard/projects-v2/order-desain/${item.id}`}>
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-7 text-[11px] px-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                              className="h-7 text-[11px] px-2.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
                             >
                               <Eye className="h-3 w-3 mr-1" />
-                              Kerjakan
+                              Detail
                             </Button>
                           </Link>
                         </div>

@@ -14,6 +14,12 @@ export interface OrderDesainStats {
   perlu_charge: number;
 }
 
+export interface DesignerUser {
+  id: number;
+  name: string;
+  email?: string;
+}
+
 export interface OrderDesainListParams {
   page?: number;
   per_page?: number;
@@ -21,6 +27,7 @@ export interface OrderDesainListParams {
   status?: string;
   prioritas?: string;
   status_charge?: string;
+  pic_desainer?: string | number;
 }
 
 export const orderDesainService = {
@@ -48,7 +55,9 @@ export const orderDesainService = {
       no_order?: string | null;
       jenis_order?: string[] | string;
       target_selesai?: string | null;
+      target_acuan?: string | null;
       prioritas: '1' | '2';
+      standar_baru?: boolean;
       detail_pekerjaan?: string | null;
       catatan_pengirim?: string | null;
       file?: File | null;
@@ -61,7 +70,11 @@ export const orderDesainService = {
       formData.append('jenis_order', val);
     }
     if (payload.target_selesai) formData.append('target_selesai', payload.target_selesai);
+    if (payload.target_acuan) formData.append('target_acuan', payload.target_acuan);
     formData.append('prioritas', payload.prioritas);
+    if (payload.standar_baru !== undefined) {
+      formData.append('standar_baru', payload.standar_baru ? '1' : '0');
+    }
     if (payload.detail_pekerjaan) formData.append('detail_pekerjaan', payload.detail_pekerjaan);
     if (payload.catatan_pengirim) formData.append('catatan_pengirim', payload.catatan_pengirim);
     if (payload.file) formData.append('file', payload.file);
@@ -78,8 +91,19 @@ export const orderDesainService = {
     return data;
   },
 
-  terimaOrder: async (id: number) => {
-    const { data } = await apiClient.post(`/order-desain/${id}/terima`);
+  getDesigners: async () => {
+    const { data } = await apiClient.get<DesignerUser[]>('/order-desain/designers');
+    return data;
+  },
+
+  terimaOrder: async (
+    id: number,
+    payload?: {
+      target_selesai?: string | null;
+      pic_desainer?: number[];
+    }
+  ) => {
+    const { data } = await apiClient.post(`/order-desain/${id}/terima`, payload || {});
     return data;
   },
 

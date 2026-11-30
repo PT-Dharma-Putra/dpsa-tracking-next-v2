@@ -27,6 +27,9 @@ import {
   Send,
   FileCheck,
   Pencil,
+  X,
+  ChevronsUpDown,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -39,6 +42,19 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import {
   Table,
   TableBody,
@@ -88,12 +104,46 @@ export default function OrderDesainDetailPage() {
   const [editFile, setEditFile] = React.useState<File | null>(null);
   const [editKeterangan, setEditKeterangan] = React.useState('');
 
+  // Query Designers
+  const { data: designers = [] } = useQuery({
+    queryKey: ['order-desain-designers'],
+    queryFn: () => orderDesainService.getDesigners(),
+  });
+
+  // Terima Order Modal State
+  const [isTerimaModalOpen, setIsTerimaModalOpen] = React.useState(false);
+  const [terimaTargetSelesai, setTerimaTargetSelesai] = React.useState('');
+  const [terimaPicDesainer, setTerimaPicDesainer] = React.useState<number[]>([]);
+  const [isDesignerPopoverOpen, setIsDesignerPopoverOpen] = React.useState(false);
+
+  const handleOpenTerimaModal = () => {
+    setTerimaTargetSelesai(
+      order?.target_selesai
+        ? order.target_selesai.substring(0, 10)
+        : order?.target_acuan
+        ? order.target_acuan.substring(0, 10)
+        : ''
+    );
+    setTerimaPicDesainer(
+      order?.pic_desainer && Array.isArray(order.pic_desainer)
+        ? order.pic_desainer.map((id: any) => Number(id))
+        : []
+    );
+    setIsTerimaModalOpen(true);
+  };
+
   // Mutation: Terima Order
   const terimaMutation = useMutation({
-    mutationFn: () => orderDesainService.terimaOrder(orderId),
+    mutationFn: () =>
+      orderDesainService.terimaOrder(orderId, {
+        target_selesai: terimaTargetSelesai || null,
+        pic_desainer: terimaPicDesainer,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['order-desain-detail', orderId] });
-      toast.success('Order desain berhasil diterima');
+      queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
+      toast.success('Order desain berhasil diterima dan ditugaskan');
+      setIsTerimaModalOpen(false);
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Gagal menerima order');
@@ -103,9 +153,18 @@ export default function OrderDesainDetailPage() {
   // Mutation: Upload Progres Desain
   const uploadProgresMutation = useMutation({
     mutationFn: () => {
+      if (!progresTglMulai) {
+        throw new Error('Tanggal mulai pengerjaan wajib diisi');
+      }
+      if (!progresTglSelesai) {
+        throw new Error('Tanggal selesai pengerjaan wajib diisi');
+      }
+      if (!progresFile) {
+        throw new Error('File hasil desain wajib diunggah');
+      }
       return orderDesainService.uploadProgres(orderId, {
-        tanggal_mulai: progresTglMulai || null,
-        tanggal_selesai: progresTglSelesai || null,
+        tanggal_mulai: progresTglMulai,
+        tanggal_selesai: progresTglSelesai,
         upload_file: progresFile,
         keterangan: progresKeterangan.trim() || null,
       });
@@ -251,10 +310,19 @@ export default function OrderDesainDetailPage() {
                 </span>
               </span>
 
+              {order.target_acuan && (
+                <span className="flex items-center gap-1.5 text-xs text-neutral-600">
+                  <Clock className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                  <span>
+                    Target Acuan: {format(new Date(order.target_acuan), 'dd MMMM yyyy', { locale: localeId })}
+                  </span>
+                </span>
+              )}
+
               <span className="flex items-center gap-1.5 text-xs text-neutral-600">
                 <Clock className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
                 <span>
-                  Target: {order.target_selesai
+                  Target Selesai: {order.target_selesai
                     ? format(new Date(order.target_selesai), 'dd MMMM yyyy', { locale: localeId })
                     : 'Tidak ditentukan'}
                 </span>
@@ -270,8 +338,12 @@ export default function OrderDesainDetailPage() {
               <span className="flex items-center gap-1.5 text-xs text-neutral-600">
                 <CheckCircle2 className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
                 <span>
-                  PIC Studio:{' '}
-                  {order.penerima?.name ? (
+                  PIC Desainer:{' '}
+                  {order.desainer_list && order.desainer_list.length > 0 ? (
+                    <strong className="text-emerald-700 font-medium">
+                      {order.desainer_list.map((d: any) => d.name).join(', ')}
+                    </strong>
+                  ) : order.penerima?.name ? (
                     <strong className="text-emerald-700 font-medium">{order.penerima.name}</strong>
                   ) : (
                     <em className="text-amber-600 font-normal">Belum Diterima</em>
@@ -327,19 +399,28 @@ export default function OrderDesainDetailPage() {
                 : 'border-slate-300 text-slate-600 bg-white'
             )}
           >
-            {order.prioritas === '2' ? 'Mendesak (Urgent)' : 'Biasa (Normal)'}
+            {order.prioritas === '2' ? 'Mendesak' : 'Biasa'}
           </Badge>
+
+          {order.standar_baru && (
+            <Badge
+              variant="outline"
+              className="text-xs font-semibold border-teal-300 text-teal-700 bg-teal-50"
+            >
+              Standar Baru
+            </Badge>
+          )}
 
           {/* Action: Terima Order (if Pending) */}
           {order.status === 'Pending' && !order.penerima_id && (
             <Button
               size="sm"
-              onClick={() => terimaMutation.mutate()}
+              onClick={handleOpenTerimaModal}
               disabled={terimaMutation.isPending}
               className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm text-xs h-8 ml-1"
             >
               <Check className="h-4 w-4 mr-1.5" />
-              {terimaMutation.isPending ? 'Menerima...' : 'Terima Order Ini'}
+              Terima Order Ini
             </Button>
           )}
         </div>
@@ -439,10 +520,10 @@ export default function OrderDesainDetailPage() {
               <Clock className="h-5 w-5 text-indigo-600" />
               <div>
                 <CardTitle className="text-base font-bold text-slate-800">
-                  Tabel History Progres Desain ({historyList.length})
+                  History Progres Desain
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Rekam jejak setiap tahap desain dan catatan revisi PDF dari klien/marketing.
+                  Rekam jejak setiap progres desain dan catatan revisi PDF dari klien/marketing.
                 </CardDescription>
               </div>
             </div>
@@ -465,21 +546,22 @@ export default function OrderDesainDetailPage() {
               <TableHeader className="bg-slate-50/50">
                 <TableRow className="border-b border-slate-200">
                   <TableHead className="w-[50px] text-center font-bold text-slate-700 text-xs">No</TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Tahap</TableHead>
+                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Progres</TableHead>
                   <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
                   <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">File Desain</TableHead>
                   <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">File Revisi (PDF)</TableHead>
                   <TableHead className="min-w-[200px] font-bold text-slate-700 text-xs">Keterangan</TableHead>
                   <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Pengunggah</TableHead>
+                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Tanggal Submit</TableHead>
                   <TableHead className="w-[90px] text-center font-bold text-slate-700 text-xs">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {historyList.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-10 text-slate-400 text-xs">
+                    <TableCell colSpan={9} className="text-center py-10 text-slate-400 text-xs">
                       <Clock className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                      Belum ada history progres desain. Klik tombol "Simpan Progres" di atas untuk mengunggah Desain Pertama.
+                      Belum ada history progres desain. Klik tombol "Tambah Data" di atas untuk mengunggah Desain Pertama.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -498,7 +580,7 @@ export default function OrderDesainDetailPage() {
                               : "bg-blue-50 text-blue-700 border-blue-200"
                           )}
                         >
-                          Tahap {item.tahap} ({item.nama_tahap})
+                          {item.nama_tahap}
                         </Badge>
                       </TableCell>
 
@@ -577,12 +659,25 @@ export default function OrderDesainDetailPage() {
                         </p>
                       </TableCell>
 
-                      {/* Pengunggah & Waktu */}
-                      <TableCell className="text-slate-500">
-                        <p className="font-medium text-slate-700">{item.user?.name || '-'}</p>
-                        <p className="text-[10px] text-slate-400">
-                          {item.created_at ? format(new Date(item.created_at), 'dd/MM/yy HH:mm') : '-'}
-                        </p>
+                      {/* Pengunggah */}
+                      <TableCell className="text-slate-700 font-medium">
+                        {item.user?.name || '-'}
+                      </TableCell>
+
+                      {/* Tanggal Submit */}
+                      <TableCell className="text-slate-600 whitespace-nowrap">
+                        {item.created_at ? (
+                          <div className="space-y-0.5">
+                            <p className="font-medium text-slate-700">
+                              {format(new Date(item.created_at), 'dd MMM yyyy', { locale: localeId })}
+                            </p>
+                            <p className="text-[10px] text-slate-400">
+                              {format(new Date(item.created_at), 'HH:mm')} WIB
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 italic">-</span>
+                        )}
                       </TableCell>
 
                       {/* Kolom Aksi */}
@@ -635,10 +730,13 @@ export default function OrderDesainDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Tanggal Mulai */}
               <div className="space-y-1.5">
-                <Label htmlFor="modal-tgl-mulai" className="text-xs font-semibold">Tanggal Mulai Pengerjaan</Label>
+                <Label htmlFor="modal-tgl-mulai" className="text-xs font-semibold text-slate-700">
+                  Tanggal Mulai Pengerjaan <span className="text-rose-500">*</span>
+                </Label>
                 <Input
                   id="modal-tgl-mulai"
                   type="date"
+                  required
                   value={progresTglMulai}
                   onChange={(e) => setProgresTglMulai(e.target.value)}
                   className="text-sm"
@@ -647,10 +745,13 @@ export default function OrderDesainDetailPage() {
 
               {/* Tanggal Selesai */}
               <div className="space-y-1.5">
-                <Label htmlFor="modal-tgl-selesai" className="text-xs font-semibold">Tanggal Selesai Pengerjaan</Label>
+                <Label htmlFor="modal-tgl-selesai" className="text-xs font-semibold text-slate-700">
+                  Tanggal Selesai Pengerjaan <span className="text-rose-500">*</span>
+                </Label>
                 <Input
                   id="modal-tgl-selesai"
                   type="date"
+                  required
                   value={progresTglSelesai}
                   onChange={(e) => setProgresTglSelesai(e.target.value)}
                   className="text-sm"
@@ -660,23 +761,27 @@ export default function OrderDesainDetailPage() {
 
             {/* Upload File Hasil Desain */}
             <div className="space-y-1.5">
-              <Label htmlFor="modal-file-hasil" className="text-xs font-semibold">
-                Upload File Hasil Desain (PDF / Gambar / 3D Render / ZIP)
+              <Label htmlFor="modal-file-hasil" className="text-xs font-semibold text-slate-700">
+                Upload File Hasil Desain <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="modal-file-hasil"
                 type="file"
+                accept=".pdf,.zip,.rar,.jpg,.jpeg,.png"
+                required
                 onChange={(e) => setProgresFile(e.target.files?.[0] || null)}
                 className="text-xs file:text-xs"
               />
               <p className="text-[11px] text-slate-400">
-                Dukungan format PDF, PNG, JPG, ZIP, atau RAR (Maks. 50MB)
+                Dukungan format PDF, ZIP, RAR, JPG, PNG (Maks. 50MB)
               </p>
             </div>
 
             {/* Keterangan */}
             <div className="space-y-1.5">
-              <Label htmlFor="modal-progres-ket" className="text-xs font-semibold">Keterangan / Catatan Progres</Label>
+              <Label htmlFor="modal-progres-ket" className="text-xs font-semibold text-slate-700">
+                Keterangan / Catatan Progres <span className="text-slate-400 font-normal">(Opsional)</span>
+              </Label>
               <Textarea
                 id="modal-progres-ket"
                 rows={3}
@@ -698,11 +803,25 @@ export default function OrderDesainDetailPage() {
             </Button>
             <Button
               className="bg-indigo-600 hover:bg-indigo-700 text-white"
-              onClick={() => uploadProgresMutation.mutate()}
+              onClick={() => {
+                if (!progresTglMulai) {
+                  toast.error('Tanggal mulai pengerjaan wajib diisi');
+                  return;
+                }
+                if (!progresTglSelesai) {
+                  toast.error('Tanggal selesai pengerjaan wajib diisi');
+                  return;
+                }
+                if (!progresFile) {
+                  toast.error('File hasil desain wajib diunggah');
+                  return;
+                }
+                uploadProgresMutation.mutate();
+              }}
               disabled={uploadProgresMutation.isPending}
             >
               <Upload className="h-4 w-4 mr-1.5" />
-              {uploadProgresMutation.isPending ? 'Menyimpan...' : `Simpan Progres (${nextNamaTahap})`}
+              {uploadProgresMutation.isPending ? 'Menyimpan...' : 'Submit'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -869,6 +988,172 @@ export default function OrderDesainDetailPage() {
             >
               <Pencil className="h-3.5 w-3.5 mr-1.5" />
               {updateProgresMutation.isPending ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Terima & Approval Order Desain */}
+      <Dialog open={isTerimaModalOpen} onOpenChange={setIsTerimaModalOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-900">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              Terima & Approval Order Desain
+            </DialogTitle>
+            <DialogDescription>
+              Konfirmasi penerimaan order, sesuaikan target selesai dan tentukan desainer yang bertugas.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2 text-sm">
+            {/* Target Acuan (Disabled) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="terima-target-acuan" className="text-xs font-semibold text-slate-700">
+                Target Acuan (Dari Marketing)
+              </Label>
+              <Input
+                id="terima-target-acuan"
+                type="date"
+                value={order.target_acuan ? order.target_acuan.substring(0, 10) : ''}
+                disabled
+                className="h-9 text-xs bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200"
+              />
+              <p className="text-[11px] text-slate-400">
+                Target acuan pengerjaan yang diajukan oleh Marketing (bersifat tetap / disable).
+              </p>
+            </div>
+
+            {/* Target Selesai (Editable) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="terima-target-selesai" className="text-xs font-semibold text-slate-700">
+                Target Selesai Studio <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="terima-target-selesai"
+                type="date"
+                value={terimaTargetSelesai}
+                onChange={(e) => setTerimaTargetSelesai(e.target.value)}
+                className="h-9 text-xs"
+              />
+              <p className="text-[11px] text-slate-400">
+                Target tanggal penyelesaian desain yang disanggupi oleh tim Studio.
+              </p>
+            </div>
+
+            {/* PIC Desainer (Multiple Select Dropdown) */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-slate-700">
+                PIC Desainer <span className="text-rose-500">*</span>
+              </Label>
+              <Popover open={isDesignerPopoverOpen} onOpenChange={setIsDesignerPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={isDesignerPopoverOpen}
+                    className="w-full justify-between h-auto min-h-[38px] text-xs font-normal border-slate-200 py-1.5 px-3 bg-white hover:bg-white"
+                  >
+                    <div className="flex flex-wrap gap-1 items-center flex-1 text-left">
+                      {terimaPicDesainer.length === 0 ? (
+                        <span className="text-slate-400">Pilih satu atau lebih desainer...</span>
+                      ) : (
+                        terimaPicDesainer.map((id) => {
+                          const des = designers.find((d: any) => d.id === id);
+                          return (
+                            <Badge
+                              key={id}
+                              variant="secondary"
+                              className="bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 text-xs px-2 py-0.5 flex items-center gap-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTerimaPicDesainer((prev) => prev.filter((dId) => dId !== id));
+                              }}
+                            >
+                              <span>{des?.name || `User #${id}`}</span>
+                              <X className="h-3 w-3 hover:text-rose-600 cursor-pointer" />
+                            </Badge>
+                          );
+                        })
+                      )}
+                    </div>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[380px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Cari nama desainer..." className="h-9 text-xs" />
+                    <CommandList>
+                      <CommandEmpty>Tidak ada user dengan role Desainer ditemukan.</CommandEmpty>
+                      <CommandGroup heading="Daftar Desainer">
+                        {designers.map((designer: any) => {
+                          const isSelected = terimaPicDesainer.includes(designer.id);
+                          return (
+                            <CommandItem
+                              key={designer.id}
+                              value={designer.name}
+                              onSelect={() => {
+                                setTerimaPicDesainer((prev) =>
+                                  isSelected
+                                    ? prev.filter((id) => id !== designer.id)
+                                    : [...prev, designer.id]
+                                );
+                              }}
+                              className="cursor-pointer text-xs"
+                            >
+                              <div
+                                className={cn(
+                                  "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-indigo-600",
+                                  isSelected ? "bg-indigo-600 text-white" : "opacity-50 [&_svg]:invisible"
+                                )}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </div>
+                              <span className="font-medium text-slate-800">{designer.name}</span>
+                              {designer.email && (
+                                <span className="text-[11px] text-slate-400 ml-auto">{designer.email}</span>
+                              )}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+              <p className="text-[11px] text-slate-400">
+                Pilih desainer yang ditugaskan (dapat memilih lebih dari satu desainer).
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsTerimaModalOpen(false)}
+              disabled={terimaMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={() => {
+                if (!terimaTargetSelesai) {
+                  toast.error('Target selesai wajib diisi');
+                  return;
+                }
+                if (terimaPicDesainer.length === 0) {
+                  toast.error('Pilih minimal satu PIC Desainer');
+                  return;
+                }
+                terimaMutation.mutate();
+              }}
+              disabled={terimaMutation.isPending}
+            >
+              <Check className="h-4 w-4 mr-1.5" />
+              {terimaMutation.isPending ? 'Menyimpan...' : 'Terima & Tugaskan Order'}
             </Button>
           </DialogFooter>
         </DialogContent>

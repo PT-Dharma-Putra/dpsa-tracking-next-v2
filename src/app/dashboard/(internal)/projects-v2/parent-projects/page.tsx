@@ -106,6 +106,7 @@ export default function ParentProjectsPage() {
   const [pakaiDesainFilter, setPakaiDesainFilter] = React.useState<string>('all');
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [page, setPage] = React.useState(1);
+  const [perPage, setPerPage] = React.useState(10);
 
   // Debounce search
   React.useEffect(() => {
@@ -119,7 +120,7 @@ export default function ParentProjectsPage() {
   // Query Parent Projects
   const queryParams: ParentProjectListParams = {
     page,
-    per_page: 15,
+    per_page: perPage,
     search: debouncedSearch || undefined,
     pakai_desain: pakaiDesainFilter !== 'all' ? pakaiDesainFilter : undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
@@ -373,7 +374,7 @@ export default function ParentProjectsPage() {
               ) : (
                 parentProjects.map((item, idx) => {
                   const order = item.order_desain || item.orderDesain;
-                  const rowNumber = (meta.current_page - 1) * 15 + idx + 1;
+                  const rowNumber = (meta.current_page - 1) * perPage + idx + 1;
 
                   return (
                     <TableRow key={item.id} className="hover:bg-slate-50/70 border-b border-slate-100 transition-colors">
@@ -523,36 +524,61 @@ export default function ParentProjectsPage() {
 
         {/* Pagination Footer */}
         {meta.total > 0 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 text-xs text-slate-600">
             <div>
               Menampilkan <span className="font-semibold text-slate-900">{meta.from}</span> -{' '}
               <span className="font-semibold text-slate-900">{meta.to}</span> dari{' '}
               <span className="font-semibold text-slate-900">{meta.total}</span> data
             </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2 text-xs"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="h-3.5 w-3.5 mr-1" />
-                Sebelumnya
-              </Button>
-              <span className="px-2 text-xs font-medium">
-                Halaman {page} dari {meta.last_page}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2 text-xs"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Berikutnya
-                <ChevronRight className="h-3.5 w-3.5 ml-1" />
-              </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Dropdown Jumlah Baris */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-500">Baris:</span>
+                <Select
+                  value={perPage.toString()}
+                  onValueChange={(val) => {
+                    setPerPage(Number(val));
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-[76px] text-xs bg-white border-slate-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+                {/* <span className="text-slate-500">baris</span> */}
+              </div>
+
+              {/* Tombol Pagination */}
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-2 text-xs"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 mr-1" />
+                  Sebelumnya
+                </Button>
+                <span className="px-2 text-xs font-medium">
+                  Halaman {page} dari {meta.last_page}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-2 text-xs"
+                  disabled={page >= meta.last_page}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                  <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              </div>
             </div>
           </div>
         )}

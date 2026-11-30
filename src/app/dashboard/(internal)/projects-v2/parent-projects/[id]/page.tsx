@@ -101,8 +101,9 @@ export default function ParentProjectDetailPage() {
   const [isOrderDesainOpen, setIsOrderDesainOpen] = React.useState(false);
   const [orderNoOrder, setOrderNoOrder] = React.useState('');
   const [orderJenisOrder, setOrderJenisOrder] = React.useState<string[]>(['1']);
-  const [orderTargetSelesai, setOrderTargetSelesai] = React.useState('');
+  const [orderTargetAcuan, setOrderTargetAcuan] = React.useState('');
   const [orderPrioritas, setOrderPrioritas] = React.useState<'1' | '2'>('1');
+  const [orderStandarBaru, setOrderStandarBaru] = React.useState<boolean>(false);
   const [orderDetailPekerjaan, setOrderDetailPekerjaan] = React.useState('');
   const [orderCatatan, setOrderCatatan] = React.useState('');
   const [orderFile, setOrderFile] = React.useState<File | null>(null);
@@ -125,8 +126,9 @@ export default function ParentProjectDetailPage() {
     const defaultNo = `OD/${todayStr}/${parentId}/01`;
     setOrderNoOrder(defaultNo);
     setOrderJenisOrder(['1']);
-    setOrderTargetSelesai('');
+    setOrderTargetAcuan('');
     setOrderPrioritas('1');
+    setOrderStandarBaru(false);
     setOrderDetailPekerjaan('');
     setOrderCatatan('');
     setOrderFile(null);
@@ -168,8 +170,10 @@ export default function ParentProjectDetailPage() {
       return orderDesainService.createOrderDesain(parentId, {
         no_order: orderNoOrder.trim(),
         jenis_order: orderJenisOrder,
-        target_selesai: orderTargetSelesai || null,
+        target_acuan: orderTargetAcuan || null,
+        target_selesai: orderTargetAcuan || null,
         prioritas: orderPrioritas,
+        standar_baru: orderStandarBaru,
         detail_pekerjaan: orderDetailPekerjaan.trim() || null,
         catatan_pengirim: orderCatatan.trim() || null,
         file: orderFile,
@@ -181,8 +185,9 @@ export default function ParentProjectDetailPage() {
       setIsOrderDesainOpen(false);
       setOrderNoOrder('');
       setOrderJenisOrder(['1']);
-      setOrderTargetSelesai('');
+      setOrderTargetAcuan('');
       setOrderPrioritas('1');
+      setOrderStandarBaru(false);
       setOrderDetailPekerjaan('');
       setOrderCatatan('');
       setOrderFile(null);
@@ -355,7 +360,7 @@ export default function ParentProjectDetailPage() {
         </div>
 
         {/* Status Badges */}
-        <div className="flex items-center gap-2 flex-wrap ml-12 sm:ml-0">
+        {/* <div className="flex items-center gap-2 flex-wrap ml-12 sm:ml-0">
           {parentProject.pakai_desain ? (
             <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs px-2.5 py-0.5 flex items-center gap-1">
               <Palette className="h-3 w-3" />
@@ -369,7 +374,7 @@ export default function ParentProjectDetailPage() {
           <Badge variant="secondary" className="text-xs px-2.5 py-0.5">
             Status: {parentProject.status || 'Inquiry'}
           </Badge>
-        </div>
+        </div> */}
       </div>
 
       {/* Keterangan */}
@@ -478,14 +483,6 @@ export default function ParentProjectDetailPage() {
                 <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-4">
                   Parent project ini diset membutuhkan desain. Silakan buat Order Desain agar tim Studio dapat memprosesnya.
                 </p>
-                <Button
-                  size="sm"
-                  onClick={handleOpenOrderDesain}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" />
-                  Buat Order Desain Sekarang
-                </Button>
               </div>
             ) : (
               <div className="space-y-6">
@@ -539,6 +536,14 @@ export default function ParentProjectDetailPage() {
                       >
                         {orderDesain.prioritas === '2' ? 'Mendesak (Urgent)' : 'Biasa (Normal)'}
                       </Badge>
+                      {orderDesain.standar_baru && (
+                        <Badge
+                          variant="outline"
+                          className="text-xs font-semibold border-teal-300 text-teal-700 bg-teal-50"
+                        >
+                          Standar Baru: Ya
+                        </Badge>
+                      )}
                     </div>
 
                     <div className="text-xs text-slate-500 flex items-center gap-1">
@@ -547,7 +552,16 @@ export default function ParentProjectDetailPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs pt-1">
+                    <div>
+                      <p className="text-slate-400 font-medium">Target Acuan</p>
+                      <p className="font-semibold text-slate-800 text-sm mt-0.5">
+                        {orderDesain.target_acuan
+                          ? format(new Date(orderDesain.target_acuan), 'dd MMMM yyyy', { locale: localeId })
+                          : '-'}
+                      </p>
+                    </div>
+
                     <div>
                       <p className="text-slate-400 font-medium">Target Selesai Studio</p>
                       <p className="font-semibold text-slate-800 text-sm mt-0.5">
@@ -945,7 +959,7 @@ export default function ParentProjectDetailPage() {
               </Label>
               <Input
                 id="no-order"
-                placeholder="Contoh: OD/20261127/5/01"
+                placeholder="Contoh: XXX/ORDER/MKT-YYY"
                 value={orderNoOrder}
                 onChange={(e) => setOrderNoOrder(e.target.value)}
                 className="text-sm font-mono"
@@ -1020,14 +1034,36 @@ export default function ParentProjectDetailPage() {
               </div>
             </div>
 
-            {/* Target Selesai */}
+            {/* Standar Baru Switch */}
+            <div className="flex items-center justify-between p-2.5 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <div className="space-y-0.5">
+                <Label className="text-xs font-bold text-neutral-800">Standar Baru</Label>
+                <p className="text-[10px] text-muted-foreground">
+                  {orderStandarBaru ? 'Pilihan: Ya' : 'Pilihan: Tidak'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={cn("text-[10px] font-bold transition-colors", !orderStandarBaru ? "text-blue-600" : "text-neutral-400")}>
+                  Tidak
+                </span>
+                <Switch
+                  checked={orderStandarBaru}
+                  onCheckedChange={(checked) => setOrderStandarBaru(checked)}
+                />
+                <span className={cn("text-[10px] font-bold transition-colors", orderStandarBaru ? "text-emerald-600" : "text-neutral-400")}>
+                  Ya
+                </span>
+              </div>
+            </div>
+
+            {/* Target Acuan */}
             <div className="space-y-1.5">
-              <Label htmlFor="target-selesai" className="text-xs font-semibold">Target Selesai Desain</Label>
+              <Label htmlFor="target-acuan" className="text-xs font-semibold">Target Acuan</Label>
               <Input
-                id="target-selesai"
+                id="target-acuan"
                 type="date"
-                value={orderTargetSelesai}
-                onChange={(e) => setOrderTargetSelesai(e.target.value)}
+                value={orderTargetAcuan}
+                onChange={(e) => setOrderTargetAcuan(e.target.value)}
                 className="text-sm"
               />
             </div>
