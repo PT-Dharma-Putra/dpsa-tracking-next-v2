@@ -195,12 +195,14 @@ export const orderDesainService = {
     progresId: number,
     payload: {
       status_approval: 'revisi' | 'acc';
+      tanggal_approval: string;
       file?: File | null;
       catatan_approval?: string | null;
     }
   ) => {
     const formData = new FormData();
     formData.append('status_approval', payload.status_approval);
+    formData.append('tanggal_approval', payload.tanggal_approval);
     if (payload.status_approval === 'revisi' && payload.file) {
       formData.append('file_revisi', payload.file);
     }

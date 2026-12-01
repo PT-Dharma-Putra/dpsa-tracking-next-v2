@@ -96,12 +96,35 @@ export default function OrderDesainDetailPage() {
   // Review & Approval Progres Modal State
   const [approvalModalProgres, setApprovalModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
   const [approvalDecision, setApprovalDecision] = React.useState<'revisi' | 'acc'>('acc');
+  const [approvalTanggal, setApprovalTanggal] = React.useState('');
   const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
   const [approvalCatatan, setApprovalCatatan] = React.useState('');
+
+  const approvalMinDate = approvalModalProgres?.created_at
+    ? format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd')
+    : undefined;
+
+  const previewLamaReview = React.useMemo(() => {
+    if (!approvalModalProgres) return 0;
+    if (!approvalTanggal || !approvalModalProgres.created_at) {
+      return approvalModalProgres.lama_hari_review ?? 0;
+    }
+    const startStr = format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd');
+    const startDate = new Date(`${startStr}T00:00:00`);
+    const endDate = new Date(`${approvalTanggal}T00:00:00`);
+    const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+    return Math.max(0, diffDays);
+  }, [approvalModalProgres, approvalTanggal]);
 
   const handleOpenApprovalModal = (item: OrderDesainProgresItem) => {
     setApprovalModalProgres(item);
     setApprovalDecision(item.status_approval === 'revisi' ? 'revisi' : 'acc');
+    const existingDate = item.tanggal_approval
+      ? item.tanggal_approval.length === 10
+        ? item.tanggal_approval
+        : format(new Date(item.tanggal_approval), 'yyyy-MM-dd')
+      : format(new Date(), 'yyyy-MM-dd');
+    setApprovalTanggal(existingDate);
     setApprovalCatatan(item.catatan_approval || '');
     setApprovalFile(null);
   };
@@ -217,6 +240,13 @@ export default function OrderDesainDetailPage() {
   const submitApprovalMutation = useMutation({
     mutationFn: () => {
       if (!approvalModalProgres) throw new Error('Data progres tidak ditemukan');
+      const labelTanggal = approvalDecision === 'revisi' ? 'Tanggal revisi' : 'Tanggal ACC';
+      if (!approvalTanggal) {
+        throw new Error(`${labelTanggal} wajib diisi`);
+      }
+      if (approvalMinDate && approvalTanggal < approvalMinDate) {
+        throw new Error(`${labelTanggal} tidak boleh lebih awal dari tanggal submit`);
+      }
       if (approvalDecision === 'revisi' && !approvalModalProgres.file_revisi && !approvalFile) {
         throw new Error('File PDF catatan revisi wajib diunggah');
       }
@@ -225,6 +255,7 @@ export default function OrderDesainDetailPage() {
       }
       return orderDesainService.submitApproval(approvalModalProgres.id, {
         status_approval: approvalDecision,
+        tanggal_approval: approvalTanggal,
         file: approvalFile,
         catatan_approval: approvalCatatan.trim() || null,
       });
@@ -234,6 +265,7 @@ export default function OrderDesainDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
       toast.success(data?.message || 'Approval progres berhasil disimpan');
       setApprovalModalProgres(null);
+      setApprovalTanggal('');
       setApprovalFile(null);
       setApprovalCatatan('');
     },
@@ -604,8 +636,7 @@ export default function OrderDesainDetailPage() {
                 {historyList.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={11} className="text-center py-10 text-slate-400 text-xs">
-                      <Clock className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                      Belum ada history progres desain. Klik tombol "Tambah Data" di atas untuk mengunggah Desain Pertama.
+                      Belum ada history progres desain.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -679,15 +710,31 @@ export default function OrderDesainDetailPage() {
                       {/* Status Approval */}
                       <TableCell>
                         {item.status_approval === 'acc' ? (
-                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                            ACC
-                          </Badge>
+                          <div className="space-y-1">
+                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              ACC
+                            </Badge>
+                            {item.tanggal_approval && (
+                              <p className="text-[11px] text-slate-500 flex items-center gap-1 whitespace-nowrap">
+                                <Calendar className="h-3 w-3 text-emerald-600 shrink-0" />
+                                <span>{format(new Date(item.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
+                              </p>
+                            )}
+                          </div>
                         ) : item.status_approval === 'revisi' ? (
-                          <Badge className="bg-rose-50 text-rose-700 border-rose-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
-                            <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
-                            Revisi
-                          </Badge>
+                          <div className="space-y-1">
+                            <Badge className="bg-rose-50 text-rose-700 border-rose-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                              <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                              Revisi
+                            </Badge>
+                            {item.tanggal_approval && (
+                              <p className="text-[11px] text-slate-500 flex items-center gap-1 whitespace-nowrap">
+                                <Calendar className="h-3 w-3 text-rose-500 shrink-0" />
+                                <span>{format(new Date(item.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
+                              </p>
+                            )}
+                          </div>
                         ) : (
                           <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 font-medium text-xs flex items-center gap-1 w-fit whitespace-nowrap">
                             <Clock className="h-3.5 w-3.5 text-amber-600" />
@@ -843,9 +890,6 @@ export default function OrderDesainDetailPage() {
               <div className="flex items-center gap-2 p-2.5 bg-slate-100 rounded-md border border-slate-200 text-sm font-semibold text-slate-800">
                 <span className="h-2 w-2 rounded-full bg-indigo-600"></span>
                 Tahap {nextTahap} - {nextNamaTahap}
-                <span className="text-xs font-normal text-slate-500 ml-auto">
-                  (Dihitung otomatis)
-                </span>
               </div>
             </div>
 
@@ -889,13 +933,13 @@ export default function OrderDesainDetailPage() {
               <Input
                 id="modal-file-hasil"
                 type="file"
-                accept=".pdf,.zip,.rar,.jpg,.jpeg,.png"
+                accept=".pdf"
                 required
                 onChange={(e) => setProgresFile(e.target.files?.[0] || null)}
                 className="text-xs file:text-xs"
               />
               <p className="text-[11px] text-slate-400">
-                Dukungan format PDF, ZIP, RAR, JPG, PNG (Maks. 50MB)
+                Dukungan format PDF(Maks. 50MB)
               </p>
             </div>
 
@@ -942,7 +986,7 @@ export default function OrderDesainDetailPage() {
               }}
               disabled={uploadProgresMutation.isPending}
             >
-              <Upload className="h-4 w-4 mr-1.5" />
+              {/* <Upload className="h-4 w-4 mr-1.5" /> */}
               {uploadProgresMutation.isPending ? 'Menyimpan...' : 'Submit'}
             </Button>
           </DialogFooter>
@@ -955,6 +999,7 @@ export default function OrderDesainDetailPage() {
         onOpenChange={(open) => {
           if (!open) {
             setApprovalModalProgres(null);
+            setApprovalTanggal('');
             setApprovalFile(null);
             setApprovalCatatan('');
           }
@@ -989,7 +1034,7 @@ export default function OrderDesainDetailPage() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Lama Waktu Review:</span>
                 <span className="font-semibold text-indigo-600">
-                  {approvalModalProgres?.lama_hari_review ?? 0} Hari
+                  {previewLamaReview} Hari
                 </span>
               </div>
             </div>
@@ -1062,6 +1107,31 @@ export default function OrderDesainDetailPage() {
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/* Tanggal Revisi / ACC */}
+            <div className="space-y-1.5">
+              <Label htmlFor="tanggal-approval-input" className="text-xs font-semibold text-slate-700">
+                {approvalDecision === 'revisi' ? 'Tanggal Revisi' : 'Tanggal ACC'}{' '}
+                <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="tanggal-approval-input"
+                type="date"
+                min={approvalMinDate}
+                required
+                value={approvalTanggal}
+                onChange={(e) => setApprovalTanggal(e.target.value)}
+                className="text-sm"
+              />
+              <p className="text-[11px] text-slate-400">
+                {approvalDecision === 'revisi'
+                  ? 'Tanggal diterimanya catatan revisi dari klien/marketing.'
+                  : 'Tanggal desain disetujui (ACC) oleh klien.'}
+                {approvalModalProgres?.created_at && (
+                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(approvalModalProgres.created_at), 'dd MMM yyyy', { locale: localeId })}).</>
+                )}
+              </p>
             </div>
 
             {/* Dynamic File Upload */}
@@ -1163,6 +1233,7 @@ export default function OrderDesainDetailPage() {
               variant="outline"
               onClick={() => {
                 setApprovalModalProgres(null);
+                setApprovalTanggal('');
                 setApprovalFile(null);
                 setApprovalCatatan('');
               }}
@@ -1179,6 +1250,21 @@ export default function OrderDesainDetailPage() {
                   : "bg-rose-600 hover:bg-rose-700"
               )}
               onClick={() => {
+                const labelTanggal = approvalDecision === 'revisi' ? 'Tanggal revisi' : 'Tanggal ACC';
+                if (!approvalTanggal) {
+                  toast.error(`${labelTanggal} wajib diisi`);
+                  return;
+                }
+                if (approvalMinDate && approvalTanggal < approvalMinDate) {
+                  toast.error(
+                    `${labelTanggal} tidak boleh lebih awal dari tanggal submit (${format(
+                      new Date(approvalModalProgres!.created_at),
+                      'dd MMM yyyy',
+                      { locale: localeId }
+                    )})`
+                  );
+                  return;
+                }
                 if (approvalDecision === 'revisi' && !approvalModalProgres?.file_revisi && !approvalFile) {
                   toast.error('File PDF catatan revisi wajib diunggah');
                   return;

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import {
@@ -28,6 +28,9 @@ import {
   Check,
   AlertCircle,
   Package,
+  ChevronDown,
+  Loader2,
+  ClipboardCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -35,9 +38,11 @@ import {
   parentProjectService,
   ParentProject,
   OrderDesainItem,
+  OrderDesainProgresItem,
 } from '@/features/projects/services/parent-project-service';
 import { orderDesainService } from '@/features/projects/services/order-desain-service';
 import { projectV2Service } from '@/features/projects/services/project-v2-service';
+import { ClientService } from '@/features/clients/services/client-service';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -72,7 +77,55 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+
+const formatRupiah = (value: string | number) => {
+  if (value === null || value === undefined || value === '') return '';
+
+  if (typeof value === 'number') {
+    const rounded = Math.round(value);
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(rounded);
+  }
+
+  if (/^-?\d+(\.\d+)?$/.test(value)) {
+    const num = parseFloat(value);
+    if (!isNaN(num)) {
+      const rounded = Math.round(num);
+      return 'Rp ' + new Intl.NumberFormat('id-ID').format(rounded);
+    }
+  }
+
+  const numberString = value.toString().replace(/[^,\d]/g, '');
+  const split = numberString.split(',');
+  const sisa = split[0].length % 3;
+  let rupiah = split[0].substr(0, sisa);
+  const ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+  if (ribuan) {
+    const separator = sisa ? '.' : '';
+    rupiah += separator + ribuan.join('.');
+  }
+
+  rupiah = split[1] !== undefined ? rupiah + ',' + split[1] : rupiah;
+  return 'Rp ' + rupiah;
+};
+
+const parseRawNumber = (value: string) => {
+  return value.replace(/[^0-9]/g, '');
+};
 
 export default function ParentProjectDetailPage() {
   const params = useParams();
@@ -140,6 +193,81 @@ export default function ParentProjectDetailPage() {
   const [chargeFile, setChargeFile] = React.useState<File | null>(null);
   const [chargeCatatan, setChargeCatatan] = React.useState('');
 
+  // Review & Approval Progres Modal State
+  const [approvalModalProgres, setApprovalModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
+  const [approvalDecision, setApprovalDecision] = React.useState<'revisi' | 'acc'>('acc');
+  const [approvalTanggal, setApprovalTanggal] = React.useState('');
+  const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
+  const [approvalCatatan, setApprovalCatatan] = React.useState('');
+
+  const approvalMinDate = approvalModalProgres?.created_at
+    ? format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd')
+    : undefined;
+
+  const previewLamaReview = React.useMemo(() => {
+    if (!approvalModalProgres) return 0;
+    if (!approvalTanggal || !approvalModalProgres.created_at) {
+      return approvalModalProgres.lama_hari_review ?? 0;
+    }
+    const startStr = format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd');
+    const startDate = new Date(`${startStr}T00:00:00`);
+    const endDate = new Date(`${approvalTanggal}T00:00:00`);
+    const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+    return Math.max(0, diffDays);
+  }, [approvalModalProgres, approvalTanggal]);
+
+  const handleOpenApprovalModal = (item: OrderDesainProgresItem) => {
+    setApprovalModalProgres(item);
+    setApprovalDecision(item.status_approval === 'revisi' ? 'revisi' : 'acc');
+    const existingDate = item.tanggal_approval
+      ? item.tanggal_approval.length === 10
+        ? item.tanggal_approval
+        : format(new Date(item.tanggal_approval), 'yyyy-MM-dd')
+      : format(new Date(), 'yyyy-MM-dd');
+    setApprovalTanggal(existingDate);
+    setApprovalCatatan(item.catatan_approval || '');
+    setApprovalFile(null);
+  };
+
+  // Mutation: Submit Review & Approval Progres
+  const submitApprovalMutation = useMutation({
+    mutationFn: () => {
+      if (!approvalModalProgres) throw new Error('Data progres tidak ditemukan');
+      const labelTanggal = approvalDecision === 'revisi' ? 'Tanggal revisi' : 'Tanggal ACC';
+      if (!approvalTanggal) {
+        throw new Error(`${labelTanggal} wajib diisi`);
+      }
+      if (approvalMinDate && approvalTanggal < approvalMinDate) {
+        throw new Error(`${labelTanggal} tidak boleh lebih awal dari tanggal submit`);
+      }
+      if (approvalDecision === 'revisi' && !approvalModalProgres.file_revisi && !approvalFile) {
+        throw new Error('File PDF catatan revisi wajib diunggah');
+      }
+      if (approvalDecision === 'acc' && !approvalModalProgres.file_acc && !approvalFile) {
+        throw new Error('File bukti tanda tangan ACC wajib diunggah');
+      }
+      return orderDesainService.submitApproval(approvalModalProgres.id, {
+        status_approval: approvalDecision,
+        tanggal_approval: approvalTanggal,
+        file: approvalFile,
+        catatan_approval: approvalCatatan.trim() || null,
+      });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['parent-project', parentId] });
+      queryClient.invalidateQueries({ queryKey: ['order-desain-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
+      toast.success(data?.message || 'Approval progres berhasil disimpan');
+      setApprovalModalProgres(null);
+      setApprovalTanggal('');
+      setApprovalFile(null);
+      setApprovalCatatan('');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || err.message || 'Gagal menyimpan approval');
+    },
+  });
+
   // Add Project Dialog State
   const [isAddProjectOpen, setIsAddProjectOpen] = React.useState(false);
   const [addProjectType, setAddProjectType] = React.useState<'new' | 'existing'>('new');
@@ -156,7 +284,191 @@ export default function ParentProjectDetailPage() {
   } | null>(null);
   const [uploadFileTarget, setUploadFileTarget] = React.useState<File | null>(null);
   const [uploadNomorDoc, setUploadNomorDoc] = React.useState('');
+  const [uploadSphNominal, setUploadSphNominal] = React.useState('');
+  const [uploadSphPpn, setUploadSphPpn] = React.useState('');
+  const [uploadSphGrandTotal, setUploadSphGrandTotal] = React.useState('');
   const [uploadTanggalDoc, setUploadTanggalDoc] = React.useState('');
+
+  // Upload SPK States (matching /marketing/[id]/items)
+  const [spkTanggalSpk, setSpkTanggalSpk] = React.useState('');
+  const [spkDeadlineSpk, setSpkDeadlineSpk] = React.useState('');
+  const [spkTanggalMasuk, setSpkTanggalMasuk] = React.useState('');
+  const [spkNominal, setSpkNominal] = React.useState('');
+  const [spkDiskonPersen, setSpkDiskonPersen] = React.useState('');
+  const [spkDiskonNominal, setSpkDiskonNominal] = React.useState('');
+  const [spkPpn, setSpkPpn] = React.useState('');
+  const [spkGrandTotal, setSpkGrandTotal] = React.useState('');
+  const [spkPenerbitId, setSpkPenerbitId] = React.useState('');
+  const [spkPenerbitName, setSpkPenerbitName] = React.useState('');
+  const [spkPenerimaId, setSpkPenerimaId] = React.useState('');
+
+  const [spkClientPopoverOpen, setSpkClientPopoverOpen] = React.useState(false);
+  const [spkClientSearchQuery, setSpkClientSearchQuery] = React.useState('');
+  const [debouncedSpkClientSearch, setDebouncedSpkClientSearch] = React.useState('');
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSpkClientSearch(spkClientSearchQuery), 500);
+    return () => clearTimeout(timer);
+  }, [spkClientSearchQuery]);
+
+  const {
+    data: spkClientsData,
+    fetchNextPage: fetchNextSpkClients,
+    hasNextPage: hasNextSpkClients,
+    isFetchingNextPage: isFetchingNextSpkClients,
+    isLoading: isLoadingSpkClients,
+  } = useInfiniteQuery({
+    queryKey: ['clients', debouncedSpkClientSearch],
+    queryFn: ({ pageParam = 1 }) =>
+      ClientService.getClients({ page: pageParam, search: debouncedSpkClientSearch }),
+    getNextPageParam: (lastPage: any) => {
+      const current_page = lastPage.meta?.current_page;
+      const last_page = lastPage.meta?.last_page;
+      return current_page < last_page ? current_page + 1 : undefined;
+    },
+    initialPageParam: 1,
+    enabled: activeUploadModal?.type === 'spk',
+  });
+
+  const { data: divisions = [] } = useQuery({
+    queryKey: ['divisions'],
+    queryFn: () => projectV2Service.getDivisions(),
+    enabled: activeUploadModal?.type === 'spk',
+  });
+
+  const dpsaDivisions = React.useMemo(
+    () =>
+      divisions
+        .filter((d) => Boolean(d.is_dpsa_group))
+        .sort(
+          (a, b) =>
+            (a.urutan ?? 999) - (b.urutan ?? 999) || a.nama.localeCompare(b.nama)
+        ),
+    [divisions]
+  );
+
+  const spkClientsRaw = spkClientsData?.pages.flatMap((page: any) => page.data) || [];
+  const spkClients = React.useMemo(() => {
+    const map = new Map<number, any>();
+    if (parentProject?.client) {
+      map.set(parentProject.client.id, parentProject.client);
+    }
+    spkClientsRaw.forEach((c: any) => {
+      map.set(c.id, c);
+    });
+    return Array.from(map.values());
+  }, [spkClientsRaw, parentProject?.client]);
+
+  const spkClientObserverRef = React.useRef<IntersectionObserver | null>(null);
+  const spkClientLoadMoreRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (isFetchingNextSpkClients) return;
+      if (spkClientObserverRef.current) spkClientObserverRef.current.disconnect();
+
+      spkClientObserverRef.current = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && hasNextSpkClients) {
+          fetchNextSpkClients();
+        }
+      });
+
+      if (node) spkClientObserverRef.current.observe(node);
+    },
+    [isFetchingNextSpkClients, hasNextSpkClients, fetchNextSpkClients]
+  );
+
+  const recalculateSpkTotals = (
+    nominalVal: string,
+    diskonNomVal: string,
+    ppnVal: string
+  ) => {
+    const dppNum = parseInt(parseRawNumber(nominalVal) || '0', 10);
+    const diskonNom = parseInt(parseRawNumber(diskonNomVal) || '0', 10);
+    const netDpp = Math.max(0, dppNum - diskonNom);
+    const ppnAmount = Math.round(netDpp * (parseFloat(ppnVal || '0') / 100));
+    const grandTotal = netDpp + ppnAmount;
+    setSpkGrandTotal(grandTotal > 0 ? grandTotal.toString() : '');
+  };
+
+  const handleSpkNominalChange = (val: string) => {
+    const formatted = formatRupiah(val);
+    setSpkNominal(formatted);
+    const dppNum = parseInt(parseRawNumber(val) || '0', 10);
+
+    let updatedDiskonNom = spkDiskonNominal;
+    if (spkDiskonPersen && dppNum > 0) {
+      const pct = parseFloat(spkDiskonPersen) || 0;
+      const nom = Math.round(dppNum * (pct / 100));
+      updatedDiskonNom = nom > 0 ? formatRupiah(nom.toString()) : '';
+      setSpkDiskonNominal(updatedDiskonNom);
+    } else if (spkDiskonNominal && dppNum > 0) {
+      const nom = parseInt(parseRawNumber(spkDiskonNominal) || '0', 10);
+      const pct = (nom / dppNum) * 100;
+      setSpkDiskonPersen(pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(2));
+    }
+
+    recalculateSpkTotals(formatted, updatedDiskonNom, spkPpn);
+  };
+
+  const handleSpkDiskonPersenChange = (val: string) => {
+    setSpkDiskonPersen(val);
+    const dppNum = parseInt(parseRawNumber(spkNominal) || '0', 10);
+    const pct = parseFloat(val) || 0;
+
+    let diskonNomStr = '';
+    if (dppNum > 0 && pct > 0) {
+      const diskonNom = Math.round(dppNum * (pct / 100));
+      diskonNomStr = formatRupiah(diskonNom.toString());
+      setSpkDiskonNominal(diskonNomStr);
+    } else {
+      setSpkDiskonNominal('');
+    }
+
+    recalculateSpkTotals(spkNominal, diskonNomStr, spkPpn);
+  };
+
+  const handleSpkDiskonNominalChange = (val: string) => {
+    const formatted = formatRupiah(val);
+    setSpkDiskonNominal(formatted);
+    const dppNum = parseInt(parseRawNumber(spkNominal) || '0', 10);
+    const diskonNom = parseInt(parseRawNumber(val) || '0', 10);
+
+    if (dppNum > 0 && diskonNom > 0) {
+      const pct = (diskonNom / dppNum) * 100;
+      setSpkDiskonPersen(pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(2));
+    } else {
+      setSpkDiskonPersen('');
+    }
+
+    recalculateSpkTotals(spkNominal, formatted, spkPpn);
+  };
+
+  const handleSpkPpnChange = (checked: boolean) => {
+    const pct = checked ? '11' : '0';
+    setSpkPpn(pct);
+    recalculateSpkTotals(spkNominal, spkDiskonNominal, pct);
+  };
+
+  const resetUploadModal = () => {
+    setActiveUploadModal(null);
+    setUploadFileTarget(null);
+    setUploadNomorDoc('');
+    setUploadSphNominal('');
+    setUploadSphPpn('');
+    setUploadSphGrandTotal('');
+    setSpkTanggalSpk('');
+    setSpkDeadlineSpk('');
+    setSpkTanggalMasuk('');
+    setSpkNominal('');
+    setSpkDiskonPersen('');
+    setSpkDiskonNominal('');
+    setSpkPpn('');
+    setSpkGrandTotal('');
+    setSpkPenerbitId('');
+    setSpkPenerbitName('');
+    setSpkPenerimaId('');
+    setSpkClientPopoverOpen(false);
+    setSpkClientSearchQuery('');
+  };
 
   // Mutation: Create Order Desain
   const createOrderDesainMutation = useMutation({
@@ -250,14 +562,22 @@ export default function ParentProjectDetailPage() {
     mutationFn: async () => {
       if (!activeUploadModal || !uploadFileTarget) throw new Error('Pilih file yang ingin diunggah');
       const nomor = uploadNomorDoc.trim() || `SPH-${activeUploadModal.projectId}`;
-      return projectV2Service.uploadSPH(activeUploadModal.projectId, uploadFileTarget, nomor);
+      return projectV2Service.uploadSPH(
+        activeUploadModal.projectId,
+        uploadFileTarget,
+        nomor,
+        uploadSphNominal || undefined,
+        uploadSphPpn || undefined,
+        uploadSphGrandTotal || undefined
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['parent-project', parentId] });
+      if (activeUploadModal?.projectId) {
+        queryClient.invalidateQueries({ queryKey: ['projects-v2', activeUploadModal.projectId] });
+      }
       toast.success('File SPH berhasil diunggah');
-      setActiveUploadModal(null);
-      setUploadFileTarget(null);
-      setUploadNomorDoc('');
+      resetUploadModal();
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Gagal mengunggah SPH');
@@ -267,19 +587,36 @@ export default function ParentProjectDetailPage() {
   // Mutation: Upload SPK
   const uploadSpkMutation = useMutation({
     mutationFn: async () => {
-      if (!activeUploadModal || !uploadFileTarget) throw new Error('Pilih file SPK');
-      if (!uploadNomorDoc.trim()) throw new Error('Nomor SPK wajib diisi');
-      return projectV2Service.uploadSPK(activeUploadModal.projectId, uploadFileTarget, uploadNomorDoc.trim(), 'Normal');
+      if (!activeUploadModal || !uploadFileTarget || !uploadNomorDoc.trim() || !spkPenerbitId || !spkPenerimaId) {
+        throw new Error('Harap lengkapi file SPK, nomor SPK, diterbitkan oleh, dan diterima oleh');
+      }
+      return projectV2Service.uploadSPK(
+        activeUploadModal.projectId,
+        uploadFileTarget,
+        uploadNomorDoc.trim(),
+        undefined,
+        spkTanggalMasuk || undefined,
+        parseRawNumber(spkNominal) || undefined,
+        spkTanggalSpk || undefined,
+        spkPpn || undefined,
+        spkGrandTotal || undefined,
+        spkPenerbitId || undefined,
+        spkDeadlineSpk || undefined,
+        spkPenerimaId || undefined,
+        spkDiskonPersen || '0',
+        parseRawNumber(spkDiskonNominal) || '0'
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['parent-project', parentId] });
+      if (activeUploadModal?.projectId) {
+        queryClient.invalidateQueries({ queryKey: ['projects-v2', activeUploadModal.projectId] });
+      }
       toast.success('File SPK berhasil diunggah');
-      setActiveUploadModal(null);
-      setUploadFileTarget(null);
-      setUploadNomorDoc('');
+      resetUploadModal();
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.message || 'Gagal mengunggah SPK');
+      toast.error(err.response?.data?.message || err.message || 'Gagal mengunggah SPK');
     },
   });
 
@@ -306,7 +643,13 @@ export default function ParentProjectDetailPage() {
 
   const orderDesain = parentProject.order_desain || parentProject.orderDesain;
   const childProjects = parentProject.projects || [];
-  const isChargeEligible = orderDesain?.is_charge_eligible || (orderDesain?.revisi_count || 0) >= 3;
+  const progresList = orderDesain?.progres || [];
+  const maxTahap = progresList.length > 0 ? Math.max(...progresList.map((p) => p.tahap)) : 0;
+  const nextTahap = maxTahap + 1;
+  const isChargeEligible =
+    Boolean(orderDesain?.is_charge_eligible) ||
+    (orderDesain?.revisi_count || 0) >= 3 ||
+    nextTahap >= 4;
   const isChargeNotified = orderDesain?.status_charge === 'sudah_diberitahu';
 
   return (
@@ -404,7 +747,9 @@ export default function ParentProjectDetailPage() {
                   "text-sm font-bold",
                   isChargeNotified ? "text-purple-900" : "text-amber-900"
                 )}>
-                  {isChargeNotified ? 'Pemberitahuan Charge Desain Telah Terkirim' : 'Batas Revisi Desain (3x) Telah Tercapai'}
+                  {isChargeNotified
+                    ? 'Surat Pemberitahuan Charge Desain Telah Diunggah'
+                    : 'Peringatan: Revisi Desain Telah Mencapai 3 Kali'}
                 </h4>
                 <p className={cn(
                   "text-xs mt-0.5",
@@ -412,7 +757,7 @@ export default function ParentProjectDetailPage() {
                 )}>
                   {isChargeNotified
                     ? `Surat pemberitahuan charge desain telah diunggah pada ${orderDesain?.tanggal_charge_desain ? format(new Date(orderDesain.tanggal_charge_desain), 'dd MMM yyyy HH:mm', { locale: localeId }) : '-'}.`
-                    : 'Desain pada parent project ini telah melewati 3 kali revisi. Marketing dapat mengunggah file PDF pemberitahuan charge desain kepada klien.'}
+                    : 'Desain telah mencapai batas maksimal 3x revisi. Marketing dapat mengunggah file PDF surat pemberitahuan charge desain kepada klien.'}
                 </p>
               </div>
             </div>
@@ -534,7 +879,7 @@ export default function ParentProjectDetailPage() {
                             : 'border-slate-300 text-slate-600 bg-white'
                         )}
                       >
-                        {orderDesain.prioritas === '2' ? 'Mendesak (Urgent)' : 'Biasa (Normal)'}
+                        {orderDesain.prioritas === '2' ? 'Mendesak' : 'Biasa'}
                       </Badge>
                       {orderDesain.standar_baru && (
                         <Badge
@@ -633,86 +978,249 @@ export default function ParentProjectDetailPage() {
                       Riwayat Progres Desain oleh Studio ({orderDesain.progres?.length || 0})
                     </h4>
                     <span className="text-xs text-slate-400">
-                      Pengerjaan progres dan upload revisi dilakukan di modul Studio.
+                      Pengerjaan progres dilakukan di modul Studio. Review &amp; approval (Revisi / ACC) dapat diisi langsung di sini.
                     </span>
                   </div>
 
                   <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <Table>
-                      <TableHeader className="bg-slate-50">
-                        <TableRow>
-                          <TableHead className="w-[140px] text-xs font-bold text-slate-700">Tahap</TableHead>
-                          <TableHead className="w-[180px] text-xs font-bold text-slate-700">Periode</TableHead>
-                          <TableHead className="text-xs font-bold text-slate-700">Hasil Desain</TableHead>
-                          <TableHead className="text-xs font-bold text-slate-700">File Revisi (PDF)</TableHead>
-                          <TableHead className="text-xs font-bold text-slate-700">Keterangan Studio</TableHead>
-                          <TableHead className="w-[120px] text-xs font-bold text-slate-700">Pengunggah</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {!orderDesain.progres || orderDesain.progres.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={6} className="text-center py-6 text-xs text-slate-400">
-                              Belum ada progres desain yang diunggah oleh tim Studio.
-                            </TableCell>
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader className="bg-slate-50/50">
+                          <TableRow className="border-b border-slate-200">
+                            <TableHead className="w-[50px] text-center font-bold text-slate-700 text-xs">No</TableHead>
+                            <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tahap</TableHead>
+                            <TableHead className="min-w-[170px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
+                            <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">File Desain</TableHead>
+                            <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tanggal Submit</TableHead>
+                            <TableHead className="min-w-[110px] font-bold text-slate-700 text-xs">Lama Review</TableHead>
+                            <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Status Approval</TableHead>
+                            <TableHead className="min-w-[190px] font-bold text-slate-700 text-xs">Berkas Bukti (Revisi / ACC)</TableHead>
+                            <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">Keterangan</TableHead>
+                            <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Pengunggah</TableHead>
                           </TableRow>
-                        ) : (
-                          orderDesain.progres.map((p) => (
-                            <TableRow key={p.id} className="text-xs">
-                              <TableCell className="font-semibold text-slate-800">
-                                <Badge variant="outline" className={cn(
-                                  "font-semibold text-xs",
-                                  p.tahap === 1 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-blue-50 text-blue-700 border-blue-200"
-                                )}>
-                                  {p.nama_tahap}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="text-slate-600">
-                                {p.tanggal_mulai ? format(new Date(p.tanggal_mulai), 'dd/MM/yyyy') : '-'}
-                                {' s/d '}
-                                {p.tanggal_selesai ? format(new Date(p.tanggal_selesai), 'dd/MM/yyyy') : '-'}
-                              </TableCell>
-                              <TableCell>
-                                {p.upload_file_url ? (
-                                  <a
-                                    href={p.upload_file_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline inline-flex items-center gap-1"
-                                  >
-                                    <Download className="h-3 w-3" />
-                                    Unduh Hasil
-                                  </a>
-                                ) : (
-                                  <span className="text-slate-400 italic">-</span>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {p.file_revisi_url ? (
-                                  <a
-                                    href={p.file_revisi_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-rose-600 hover:text-rose-800 font-semibold hover:underline inline-flex items-center gap-1"
-                                  >
-                                    <FileText className="h-3 w-3" />
-                                    PDF Revisi
-                                  </a>
-                                ) : (
-                                  <span className="text-slate-400 italic">Tidak ada revisi</span>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-slate-600 max-w-[200px] truncate" title={p.keterangan || ''}>
-                                {p.keterangan || '-'}
-                              </TableCell>
-                              <TableCell className="text-slate-500">
-                                {p.user?.name || '-'}
+                        </TableHeader>
+                        <TableBody>
+                          {!orderDesain.progres || orderDesain.progres.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={10} className="text-center py-6 text-xs text-slate-400">
+                                Belum ada progres desain yang diunggah oleh tim Studio.
                               </TableCell>
                             </TableRow>
-                          ))
-                        )}
-                      </TableBody>
-                    </Table>
+                          ) : (
+                            orderDesain.progres.map((p, idx) => (
+                              <TableRow key={p.id} className="border-b border-slate-100 hover:bg-slate-50/60 transition-colors text-xs">
+                                <TableCell className="text-center font-medium text-slate-500">{idx + 1}</TableCell>
+
+                                {/* Tahap */}
+                                <TableCell>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "font-bold text-xs",
+                                      p.tahap === 1
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : "bg-blue-50 text-blue-700 border-blue-200"
+                                    )}
+                                  >
+                                    {p.nama_tahap}
+                                  </Badge>
+                                </TableCell>
+
+                                {/* Periode Pengerjaan */}
+                                <TableCell className="text-slate-600 whitespace-nowrap">
+                                  {p.tanggal_mulai ? format(new Date(p.tanggal_mulai), 'dd/MM/yyyy') : '-'}
+                                  {' s/d '}
+                                  {p.tanggal_selesai ? format(new Date(p.tanggal_selesai), 'dd/MM/yyyy') : '-'}
+                                </TableCell>
+
+                                {/* File Desain */}
+                                <TableCell>
+                                  {p.upload_file_url ? (
+                                    <a
+                                      href={p.upload_file_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 font-semibold hover:underline whitespace-nowrap"
+                                    >
+                                      <Download className="h-3.5 w-3.5" />
+                                      Unduh File
+                                    </a>
+                                  ) : (
+                                    <span className="text-slate-400 italic">Tidak ada file</span>
+                                  )}
+                                </TableCell>
+
+                                {/* Tanggal Submit */}
+                                <TableCell className="text-slate-600 whitespace-nowrap">
+                                  {p.created_at ? (
+                                    <div className="space-y-0.5">
+                                      <p className="font-medium text-slate-700">
+                                        {format(new Date(p.created_at), 'dd MMM yyyy', { locale: localeId })}
+                                      </p>
+                                      <p className="text-[10px] text-slate-400">
+                                        {format(new Date(p.created_at), 'HH:mm')} WIB
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-400 italic">-</span>
+                                  )}
+                                </TableCell>
+
+                                {/* Lama Review */}
+                                <TableCell>
+                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                                    <Clock className="h-3 w-3 text-slate-500" />
+                                    <span>{p.lama_hari_review ?? 0} Hari</span>
+                                  </div>
+                                </TableCell>
+
+                                {/* Status Approval */}
+                                <TableCell>
+                                  {p.status_approval === 'acc' ? (
+                                    <div className="space-y-1">
+                                      <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                        ACC
+                                      </Badge>
+                                      {p.tanggal_approval && (
+                                        <p className="text-[11px] text-slate-500 flex items-center gap-1 whitespace-nowrap">
+                                          <Calendar className="h-3 w-3 text-emerald-600 shrink-0" />
+                                          <span>{format(new Date(p.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
+                                        </p>
+                                      )}
+                                    </div>
+                                  ) : p.status_approval === 'revisi' ? (
+                                    <div className="space-y-1">
+                                      <Badge className="bg-rose-50 text-rose-700 border-rose-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                                        <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                                        Revisi
+                                      </Badge>
+                                      {p.tanggal_approval && (
+                                        <p className="text-[11px] text-slate-500 flex items-center gap-1 whitespace-nowrap">
+                                          <Calendar className="h-3 w-3 text-rose-500 shrink-0" />
+                                          <span>{format(new Date(p.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
+                                        </p>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 font-medium text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                                      <Clock className="h-3.5 w-3.5 text-amber-600" />
+                                      Sedang di Review
+                                    </Badge>
+                                  )}
+                                </TableCell>
+
+                                {/* Berkas Bukti (Revisi / ACC) */}
+                                <TableCell>
+                                  <div className="space-y-1">
+                                    {p.status_approval === 'acc' ? (
+                                      p.file_acc_url ? (
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <a
+                                            href={p.file_acc_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline text-xs"
+                                          >
+                                            <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                            Lihat File ACC
+                                          </a>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
+                                            onClick={() => handleOpenApprovalModal(p)}
+                                            title="Ubah Berkas / Keputusan"
+                                          >
+                                            Ubah
+                                          </Button>
+                                        </div>
+                                      ) : (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-7 text-[11px] px-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                          onClick={() => handleOpenApprovalModal(p)}
+                                        >
+                                          <Upload className="h-3 w-3 mr-1" />
+                                          Upload File ACC
+                                        </Button>
+                                      )
+                                    ) : p.status_approval === 'revisi' ? (
+                                      p.file_revisi_url ? (
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <a
+                                            href={p.file_revisi_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline text-xs"
+                                          >
+                                            <FileText className="h-3.5 w-3.5 text-rose-600" />
+                                            Lihat PDF Revisi
+                                          </a>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
+                                            onClick={() => handleOpenApprovalModal(p)}
+                                            title="Ubah Berkas / Keputusan"
+                                          >
+                                            Ubah
+                                          </Button>
+                                        </div>
+                                      ) : (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50"
+                                          onClick={() => handleOpenApprovalModal(p)}
+                                        >
+                                          <Upload className="h-3 w-3 mr-1" />
+                                          Upload PDF Revisi
+                                        </Button>
+                                      )
+                                    ) : (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-[11px] px-2.5 font-medium text-amber-700 border-amber-300 hover:bg-amber-50"
+                                        onClick={() => handleOpenApprovalModal(p)}
+                                      >
+                                        <FileCheck className="h-3 w-3 mr-1" />
+                                        Review Progres
+                                      </Button>
+                                    )}
+                                  </div>
+                                </TableCell>
+
+                                {/* Keterangan */}
+                                <TableCell className="max-w-[220px] text-slate-700">
+                                  <div className="space-y-1">
+                                    {p.keterangan ? (
+                                      <p className="line-clamp-2" title={p.keterangan}>
+                                        {p.keterangan}
+                                      </p>
+                                    ) : (
+                                      <span className="text-slate-400 italic">-</span>
+                                    )}
+                                    {p.catatan_approval && (
+                                      <div className="text-[11px] text-slate-500 bg-slate-50 p-1.5 rounded border border-slate-150">
+                                        <span className="font-semibold text-slate-700">Catatan Review:</span> {p.catatan_approval}
+                                      </div>
+                                    )}
+                                  </div>
+                                </TableCell>
+
+                                {/* Pengunggah */}
+                                <TableCell className="text-slate-700 font-medium">
+                                  {p.user?.name || '-'}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -773,11 +1281,7 @@ export default function ParentProjectDetailPage() {
                 {childProjects.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-10 text-slate-500">
-                      <Layers className="h-8 w-8 text-slate-300 mx-auto mb-2" />
                       <p className="text-sm font-semibold text-slate-700">Belum ada sub-projek</p>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Klik tombol "Tambah Projek ke Parent" untuk menambahkan atau mengaitkan projek.
-                      </p>
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -838,6 +1342,10 @@ export default function ParentProjectDetailPage() {
                               onClick={() => {
                                 setActiveUploadModal({ type: 'sph', projectId: cp.id, projectName: cp.name });
                                 setUploadFileTarget(null);
+                                setUploadNomorDoc('');
+                                setUploadSphNominal('');
+                                setUploadSphPpn('');
+                                setUploadSphGrandTotal('');
                               }}
                             >
                               <Upload className="h-3 w-3 mr-1" />
@@ -874,6 +1382,17 @@ export default function ParentProjectDetailPage() {
                                 setActiveUploadModal({ type: 'spk', projectId: cp.id, projectName: cp.name });
                                 setUploadFileTarget(null);
                                 setUploadNomorDoc('');
+                                setSpkTanggalSpk('');
+                                setSpkDeadlineSpk('');
+                                setSpkTanggalMasuk(format(new Date(), 'yyyy-MM-dd'));
+                                setSpkNominal('');
+                                setSpkDiskonPersen('');
+                                setSpkDiskonNominal('');
+                                setSpkPpn('');
+                                setSpkGrandTotal('');
+                                setSpkPenerbitId(parentProject.client_id ? String(parentProject.client_id) : '');
+                                setSpkPenerbitName(parentProject.client?.name || '');
+                                setSpkPenerimaId('');
                               }}
                             >
                               <Upload className="h-3 w-3 mr-1" />
@@ -1201,16 +1720,16 @@ export default function ParentProjectDetailPage() {
               <Layers className="h-5 w-5 text-indigo-600" />
               Tambah Projek ke Parent Project
             </DialogTitle>
-            <DialogDescription>
+            {/* <DialogDescription>
               Pilih apakah ingin membuat projek baru atau mengaitkan projek yang sudah ada.
-            </DialogDescription>
+            </DialogDescription> */}
           </DialogHeader>
 
           <Tabs value={addProjectType} onValueChange={(val: any) => setAddProjectType(val)} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            {/* <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="new">Buat Projek Baru</TabsTrigger>
               <TabsTrigger value="existing">Kaitkan Projek Eksisting</TabsTrigger>
-            </TabsList>
+            </TabsList> */}
 
             {/* Tab: Buat Projek Baru */}
             <TabsContent value="new" className="space-y-4 pt-3">
@@ -1294,10 +1813,14 @@ export default function ParentProjectDetailPage() {
       </Dialog>
 
       {/* Modal: Upload SPH / SPK Direct Helper */}
-      <Dialog open={activeUploadModal !== null} onOpenChange={(open) => !open && setActiveUploadModal(null)}>
-        <DialogContent className="sm:max-w-[450px]">
+      <Dialog open={activeUploadModal !== null} onOpenChange={(open) => !open && resetUploadModal()}>
+        <DialogContent className="sm:max-w-[480px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-slate-900">
+            <DialogTitle className={cn(
+              "flex items-center gap-2",
+              activeUploadModal?.type === 'spk' ? 'text-purple-700' : 'text-slate-900'
+            )}>
+              {activeUploadModal?.type === 'spk' && <ClipboardCheck className="h-5 w-5" />}
               {activeUploadModal?.type === 'sph' ? 'Upload Surat Penawaran Harga (SPH)' : 'Upload Surat Perintah Kerja (SPK)'}
             </DialogTitle>
             <DialogDescription>
@@ -1305,41 +1828,397 @@ export default function ParentProjectDetailPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2 text-sm">
+          <div className="flex flex-col gap-3 py-2 text-sm">
             <div className="space-y-1.5">
-              <Label htmlFor="doc-nomor" className="text-xs font-semibold">
+              <Label
+                htmlFor="doc-nomor"
+                className={cn(
+                  "text-xs font-semibold",
+                  activeUploadModal?.type === 'spk' && 'text-purple-700'
+                )}
+              >
                 {activeUploadModal?.type === 'spk' ? 'Nomor SPK' : 'Nomor SPH'} <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="doc-nomor"
-                placeholder={activeUploadModal?.type === 'spk' ? 'Misal: SPK/2026/XI/001' : 'Misal: SPH/2026/XI/001'}
+                placeholder={activeUploadModal?.type === 'spk' ? 'Nomor SPK' : 'Nomor SPH'}
                 value={uploadNomorDoc}
                 onChange={(e) => setUploadNomorDoc(e.target.value)}
-                className="text-sm"
+                className={cn(
+                  "h-9 text-xs",
+                  activeUploadModal?.type === 'spk' && 'border-purple-200'
+                )}
               />
             </div>
 
+            {activeUploadModal?.type === 'sph' && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sph-nominal-dpp" className="text-xs font-semibold">
+                    Nominal (DPP)
+                  </Label>
+                  <Input
+                    id="sph-nominal-dpp"
+                    type="text"
+                    placeholder="Rp 0"
+                    value={formatRupiah(uploadSphNominal)}
+                    onChange={(e) => {
+                      const raw = parseRawNumber(e.target.value);
+                      setUploadSphNominal(raw);
+                      const nominalNum = parseInt(raw || '0', 10);
+                      const ppnAmount = Math.round(
+                        nominalNum * (parseFloat(uploadSphPpn || '0') / 100)
+                      );
+                      setUploadSphGrandTotal(
+                        nominalNum + ppnAmount > 0
+                          ? (nominalNum + ppnAmount).toString()
+                          : ''
+                      );
+                    }}
+                    className="h-9 text-xs font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">
+                    PPN 12% (11/12 x 12%)
+                  </Label>
+                  <div className="flex items-center gap-3 h-9">
+                    <Switch
+                      checked={uploadSphPpn === '11'}
+                      onCheckedChange={(checked) => {
+                        const pct = checked ? '11' : '0';
+                        setUploadSphPpn(pct);
+                        const nominalNum = parseInt(uploadSphNominal || '0', 10);
+                        const ppnAmount = Math.round(
+                          nominalNum * (parseFloat(pct || '0') / 100)
+                        );
+                        setUploadSphGrandTotal(
+                          nominalNum + ppnAmount > 0
+                            ? (nominalNum + ppnAmount).toString()
+                            : ''
+                        );
+                      }}
+                    />
+                    <span className="text-xs font-medium text-neutral-600">
+                      {uploadSphPpn === '11' ? 'Ya' : 'Tidak'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="sph-grand-total" className="text-xs font-semibold">
+                    Grand Total
+                  </Label>
+                  <Input
+                    id="sph-grand-total"
+                    type="text"
+                    placeholder="Rp 0"
+                    value={formatRupiah(uploadSphGrandTotal)}
+                    onChange={(e) =>
+                      setUploadSphGrandTotal(parseRawNumber(e.target.value))
+                    }
+                    className="h-9 text-xs font-mono"
+                  />
+                </div>
+              </>
+            )}
+
+            {activeUploadModal?.type === 'spk' && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-purple-700">
+                      Tanggal SPK
+                    </Label>
+                    <Input
+                      type="date"
+                      value={spkTanggalSpk}
+                      onChange={(e) => setSpkTanggalSpk(e.target.value)}
+                      className="h-9 text-xs border-purple-200 w-full"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-purple-700">
+                      Deadline SPK
+                    </Label>
+                    <Input
+                      type="date"
+                      value={spkDeadlineSpk}
+                      onChange={(e) => setSpkDeadlineSpk(e.target.value)}
+                      className="h-9 text-xs border-purple-200 w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-purple-700">
+                    Tanggal Masuk
+                  </Label>
+                  <Input
+                    type="date"
+                    value={spkTanggalMasuk}
+                    onChange={(e) => setSpkTanggalMasuk(e.target.value)}
+                    className="h-9 text-xs border-purple-200 w-full"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-purple-700">
+                    Nominal (DPP)
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="Rp 0"
+                    value={spkNominal}
+                    onChange={(e) => handleSpkNominalChange(e.target.value)}
+                    className="h-9 text-xs border-purple-200"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-purple-700">
+                      Diskon (%)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        step="any"
+                        min="0"
+                        max="100"
+                        placeholder="0"
+                        value={spkDiskonPersen}
+                        onChange={(e) => handleSpkDiskonPersenChange(e.target.value)}
+                        className="h-9 text-xs border-purple-200 pr-7"
+                      />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400 font-medium pointer-events-none">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-purple-700">
+                      Diskon (Nominal)
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="Rp 0"
+                      value={spkDiskonNominal}
+                      onChange={(e) => handleSpkDiskonNominalChange(e.target.value)}
+                      className="h-9 text-xs border-purple-200"
+                    />
+                  </div>
+                </div>
+
+                {parseInt(parseRawNumber(spkDiskonNominal) || '0', 10) > 0 && (
+                  <div className="p-2 rounded bg-purple-50/70 border border-purple-100 flex items-center justify-between text-xs">
+                    <span className="text-purple-700 font-medium">DPP Setelah Diskon:</span>
+                    <span className="font-semibold text-purple-900">
+                      {formatRupiah(
+                        Math.max(
+                          0,
+                          parseInt(parseRawNumber(spkNominal) || '0', 10) -
+                            parseInt(parseRawNumber(spkDiskonNominal) || '0', 10)
+                        ).toString()
+                      )}
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-purple-700">
+                    PPN 12% (11/12 x 12%)
+                  </Label>
+                  <div className="flex items-center gap-3 h-9">
+                    <Switch
+                      checked={spkPpn === '11'}
+                      onCheckedChange={handleSpkPpnChange}
+                    />
+                    <span className="text-xs font-medium text-neutral-600">
+                      {spkPpn === '11' ? 'Ya' : 'Tidak'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-purple-700">
+                    Grand Total
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="Rp 0"
+                    value={formatRupiah(spkGrandTotal)}
+                    onChange={(e) =>
+                      setSpkGrandTotal(parseRawNumber(e.target.value))
+                    }
+                    className="h-9 text-xs font-mono border-purple-200"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-purple-700 flex items-center gap-1">
+                      <span>Diterbitkan Oleh</span>
+                      <span className="text-red-500">*</span>
+                    </Label>
+                    <Popover
+                      open={spkClientPopoverOpen}
+                      onOpenChange={setSpkClientPopoverOpen}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          role="combobox"
+                          className={cn(
+                            'w-full justify-between h-9 text-xs border-purple-200 font-normal',
+                            !spkPenerbitId && 'text-muted-foreground'
+                          )}
+                        >
+                          <span className="truncate">
+                            {spkPenerbitName ||
+                              (spkPenerbitId &&
+                                (spkClients.find(
+                                  (client) => client.id.toString() === spkPenerbitId
+                                )?.name ||
+                                  (parentProject?.client &&
+                                  parentProject.client.id.toString() === spkPenerbitId
+                                    ? parentProject.client.name
+                                    : null))) ||
+                              'Pilih Penerbit...'}
+                          </span>
+                          <ChevronDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[280px] p-0" align="start">
+                        <Command shouldFilter={false}>
+                          <CommandInput
+                            placeholder="Cari client..."
+                            value={spkClientSearchQuery}
+                            onValueChange={setSpkClientSearchQuery}
+                            className="text-xs h-9"
+                          />
+                          <CommandList>
+                            <CommandEmpty className="text-xs p-2 text-center text-muted-foreground">
+                              {isLoadingSpkClients ? 'Loading...' : 'Tidak ditemukan.'}
+                            </CommandEmpty>
+                            <CommandGroup>
+                              {spkClients.map((client) => (
+                                <CommandItem
+                                  value={client.id.toString()}
+                                  key={client.id}
+                                  onSelect={() => {
+                                    setSpkPenerbitId(client.id.toString());
+                                    setSpkPenerbitName(client.name);
+                                    setSpkClientPopoverOpen(false);
+                                  }}
+                                  className="text-xs"
+                                >
+                                  <Check
+                                    className={cn(
+                                      'mr-2 h-4 w-4',
+                                      client.id.toString() === spkPenerbitId
+                                        ? 'opacity-100'
+                                        : 'opacity-0'
+                                    )}
+                                  />
+                                  {client.name}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                            {hasNextSpkClients && (
+                              <div
+                                ref={spkClientLoadMoreRef}
+                                className="py-2 flex justify-center items-center"
+                              >
+                                <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                                <span className="ml-2 text-[10px] text-muted-foreground">
+                                  Loading more...
+                                </span>
+                              </div>
+                            )}
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-purple-700 flex items-center gap-1">
+                      <span>Diterima Oleh</span>
+                      <span className="text-red-500">*</span>
+                    </Label>
+                    <Select
+                      value={spkPenerimaId || 'none'}
+                      onValueChange={(val) => setSpkPenerimaId(val === 'none' ? '' : val)}
+                    >
+                      <SelectTrigger className="w-full h-9 text-xs border-purple-200">
+                        <SelectValue placeholder="Pilih Penerima..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none" className="text-xs text-muted-foreground">
+                          -- Pilih Penerima --
+                        </SelectItem>
+                        {dpsaDivisions.map((divisi) => (
+                          <SelectItem
+                            key={divisi.id}
+                            value={String(divisi.id)}
+                            className="text-xs"
+                          >
+                            {divisi.nama}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </>
+            )}
+
             <div className="space-y-1.5">
-              <Label htmlFor="doc-file" className="text-xs font-semibold">
-                File Dokumen <span className="text-rose-500">*</span>
+              <Label
+                htmlFor="doc-file"
+                className={cn(
+                  "text-xs font-semibold flex items-center gap-1",
+                  activeUploadModal?.type === 'spk' && 'text-purple-700'
+                )}
+              >
+                <span>
+                  {activeUploadModal?.type === 'spk'
+                    ? 'File SPK (PDF/JPG/PNG/DOC)'
+                    : 'File (PDF/JPG/PNG/DOC)'}
+                </span>
+                <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="doc-file"
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
                 onChange={(e) => setUploadFileTarget(e.target.files?.[0] || null)}
-                className="text-xs file:text-xs"
+                className={cn(
+                  "h-9 text-xs file:text-xs",
+                  activeUploadModal?.type === 'spk' && 'border-purple-200'
+                )}
               />
-              <p className="text-[11px] text-slate-400">PDF atau Gambar (Maks. 10MB)</p>
+              <p className="text-[11px] text-slate-400">PDF, Gambar, atau DOC (Maks. 10MB)</p>
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setActiveUploadModal(null)}>
+            <Button
+              variant="outline"
+              onClick={resetUploadModal}
+              disabled={uploadSphMutation.isPending || uploadSpkMutation.isPending}
+            >
               Batal
             </Button>
             <Button
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className={cn(
+                "text-white",
+                activeUploadModal?.type === 'spk'
+                  ? 'bg-purple-600 hover:bg-purple-700'
+                  : 'bg-indigo-600 hover:bg-indigo-700'
+              )}
               onClick={() => {
                 if (activeUploadModal?.type === 'sph') {
                   uploadSphMutation.mutate();
@@ -1347,9 +2226,320 @@ export default function ParentProjectDetailPage() {
                   uploadSpkMutation.mutate();
                 }
               }}
-              disabled={!uploadFileTarget || !uploadNomorDoc.trim()}
+              disabled={
+                !uploadFileTarget ||
+                !uploadNomorDoc.trim() ||
+                (activeUploadModal?.type === 'spk' && (!spkPenerbitId || !spkPenerimaId)) ||
+                uploadSphMutation.isPending ||
+                uploadSpkMutation.isPending
+              }
             >
-              Simpan & Upload
+              {uploadSphMutation.isPending || uploadSpkMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                  Mengunggah...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4 mr-1.5" />
+                  Simpan &amp; Upload
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Review & Approval Progres Desain */}
+      <Dialog
+        open={approvalModalProgres !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setApprovalModalProgres(null);
+            setApprovalTanggal('');
+            setApprovalFile(null);
+            setApprovalCatatan('');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-900">
+              <FileCheck className="h-5 w-5 text-indigo-600" />
+              Review &amp; Approval Progres - {approvalModalProgres?.nama_tahap}
+            </DialogTitle>
+            <DialogDescription>
+              Tentukan status review progres desain ini apakah Revisi atau ACC (Disetujui).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2 text-sm">
+            {/* Info Tahap & Tanggal Submit */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Tahap:</span>
+                <span className="font-semibold text-slate-800">{approvalModalProgres?.nama_tahap}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Tanggal Submit:</span>
+                <span className="font-medium text-slate-700">
+                  {approvalModalProgres?.created_at
+                    ? format(new Date(approvalModalProgres.created_at), 'dd MMMM yyyy HH:mm', { locale: localeId }) + ' WIB'
+                    : '-'}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Lama Waktu Review:</span>
+                <span className="font-semibold text-indigo-600">
+                  {previewLamaReview} Hari
+                </span>
+              </div>
+            </div>
+
+            {/* Decision selector (Radio Cards) */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold text-slate-700">
+                Keputusan Review <span className="text-rose-500">*</span>
+              </Label>
+              <div className="grid grid-cols-2 gap-3">
+                {/* Revisi Card */}
+                <div
+                  onClick={() => {
+                    setApprovalDecision('revisi');
+                    setApprovalFile(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer p-3.5 rounded-lg border-2 transition-all flex flex-col gap-1.5",
+                    approvalDecision === 'revisi'
+                      ? "border-rose-500 bg-rose-50/50 shadow-sm"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-rose-700 flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4 text-rose-600" />
+                      Revisi
+                    </span>
+                    <input
+                      type="radio"
+                      name="approvalDecisionParent"
+                      checked={approvalDecision === 'revisi'}
+                      onChange={() => {}}
+                      className="text-rose-600"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    Perlu perbaikan. Wajib upload berkas PDF catatan revisi.
+                  </p>
+                </div>
+
+                {/* ACC Card */}
+                <div
+                  onClick={() => {
+                    setApprovalDecision('acc');
+                    setApprovalFile(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer p-3.5 rounded-lg border-2 transition-all flex flex-col gap-1.5",
+                    approvalDecision === 'acc'
+                      ? "border-emerald-500 bg-emerald-50/50 shadow-sm"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-emerald-700 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      ACC (Disetujui)
+                    </span>
+                    <input
+                      type="radio"
+                      name="approvalDecisionParent"
+                      checked={approvalDecision === 'acc'}
+                      onChange={() => {}}
+                      className="text-emerald-600"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    Desain disetujui klien. Order otomatis menjadi Selesai.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Tanggal Revisi / ACC */}
+            <div className="space-y-1.5">
+              <Label htmlFor="parent-tanggal-approval-input" className="text-xs font-semibold text-slate-700">
+                {approvalDecision === 'revisi' ? 'Tanggal Revisi' : 'Tanggal ACC'}{' '}
+                <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="parent-tanggal-approval-input"
+                type="date"
+                min={approvalMinDate}
+                required
+                value={approvalTanggal}
+                onChange={(e) => setApprovalTanggal(e.target.value)}
+                className="text-sm"
+              />
+              <p className="text-[11px] text-slate-400">
+                {approvalDecision === 'revisi'
+                  ? 'Tanggal diterimanya catatan revisi dari klien/marketing.'
+                  : 'Tanggal desain disetujui (ACC) oleh klien.'}
+                {approvalModalProgres?.created_at && (
+                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(approvalModalProgres.created_at), 'dd MMM yyyy', { locale: localeId })}).</>
+                )}
+              </p>
+            </div>
+
+            {/* Dynamic File Upload */}
+            {approvalDecision === 'revisi' ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="parent-file-revisi-input" className="text-xs font-semibold text-slate-700">
+                  Upload File PDF Catatan Revisi{' '}
+                  {!approvalModalProgres?.file_revisi && <span className="text-rose-500">*</span>}
+                </Label>
+                {approvalModalProgres?.file_revisi_url && (
+                  <div className="text-xs text-slate-500 mb-1 flex items-center gap-1.5">
+                    <span>File revisi saat ini:</span>
+                    <a
+                      href={approvalModalProgres.file_revisi_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-rose-600 hover:underline font-semibold inline-flex items-center gap-1"
+                    >
+                      <FileText className="h-3 w-3" /> Lihat PDF
+                    </a>
+                  </div>
+                )}
+                <Input
+                  id="parent-file-revisi-input"
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) => setApprovalFile(e.target.files?.[0] || null)}
+                  className="text-xs file:text-xs"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Hanya berkas format PDF (Maks. 20MB) berisi catatan koreksi dari klien atau marketing.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label htmlFor="parent-file-acc-input" className="text-xs font-semibold text-slate-700">
+                  Upload Berkas Desain Tanda Tangan ACC{' '}
+                  {!approvalModalProgres?.file_acc && <span className="text-rose-500">*</span>}
+                </Label>
+                {approvalModalProgres?.file_acc_url && (
+                  <div className="text-xs text-slate-500 mb-1 flex items-center gap-1.5">
+                    <span>File ACC saat ini:</span>
+                    <a
+                      href={approvalModalProgres.file_acc_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-600 hover:underline font-semibold inline-flex items-center gap-1"
+                    >
+                      <Download className="h-3 w-3" /> Unduh Berkas ACC
+                    </a>
+                  </div>
+                )}
+                <Input
+                  id="parent-file-acc-input"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onChange={(e) => setApprovalFile(e.target.files?.[0] || null)}
+                  className="text-xs file:text-xs"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Berkas PDF, JPG, atau PNG yang memuat bukti tanda tangan ACC (Maks. 50MB).
+                </p>
+              </div>
+            )}
+
+            {/* Catatan Approval */}
+            <div className="space-y-1.5">
+              <Label htmlFor="parent-catatan-approval-input" className="text-xs font-semibold text-slate-700">
+                Catatan / Keterangan Approval <span className="text-slate-400 font-normal">(Opsional)</span>
+              </Label>
+              <Textarea
+                id="parent-catatan-approval-input"
+                rows={3}
+                placeholder={
+                  approvalDecision === 'revisi'
+                    ? 'Tuliskan poin penting revisi atau instruksi tambahan...'
+                    : 'Tuliskan catatan persetujuan ACC klien...'
+                }
+                value={approvalCatatan}
+                onChange={(e) => setApprovalCatatan(e.target.value)}
+                className="text-xs"
+              />
+            </div>
+
+            {/* Alert info if ACC */}
+            {approvalDecision === 'acc' && (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-800 flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold">Konfirmasi Penyelesaian:</span> Memilih status <b>ACC</b> akan secara otomatis mengubah status Order Desain ini menjadi <b className="text-emerald-900">Selesai</b>.
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setApprovalModalProgres(null);
+                setApprovalTanggal('');
+                setApprovalFile(null);
+                setApprovalCatatan('');
+              }}
+              disabled={submitApprovalMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              className={cn(
+                "text-white",
+                approvalDecision === 'acc'
+                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  : "bg-rose-600 hover:bg-rose-700"
+              )}
+              onClick={() => {
+                const labelTanggal = approvalDecision === 'revisi' ? 'Tanggal revisi' : 'Tanggal ACC';
+                if (!approvalTanggal) {
+                  toast.error(`${labelTanggal} wajib diisi`);
+                  return;
+                }
+                if (approvalMinDate && approvalTanggal < approvalMinDate) {
+                  toast.error(
+                    `${labelTanggal} tidak boleh lebih awal dari tanggal submit (${format(
+                      new Date(approvalModalProgres!.created_at),
+                      'dd MMM yyyy',
+                      { locale: localeId }
+                    )})`
+                  );
+                  return;
+                }
+                if (approvalDecision === 'revisi' && !approvalModalProgres?.file_revisi && !approvalFile) {
+                  toast.error('File PDF catatan revisi wajib diunggah');
+                  return;
+                }
+                if (approvalDecision === 'acc' && !approvalModalProgres?.file_acc && !approvalFile) {
+                  toast.error('File bukti tanda tangan ACC wajib diunggah');
+                  return;
+                }
+                submitApprovalMutation.mutate();
+              }}
+              disabled={submitApprovalMutation.isPending}
+            >
+              <Check className="h-4 w-4 mr-1.5" />
+              {submitApprovalMutation.isPending
+                ? 'Menyimpan...'
+                : approvalDecision === 'acc'
+                ? 'Setujui & Selesaikan (ACC)'
+                : 'Simpan Catatan Revisi'}
             </Button>
           </DialogFooter>
         </DialogContent>
