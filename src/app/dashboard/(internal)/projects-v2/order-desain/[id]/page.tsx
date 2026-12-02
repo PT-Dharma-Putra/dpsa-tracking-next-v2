@@ -150,6 +150,7 @@ export default function OrderDesainDetailPage() {
   const [isTerimaModalOpen, setIsTerimaModalOpen] = React.useState(false);
   const [terimaTargetSelesai, setTerimaTargetSelesai] = React.useState('');
   const [terimaPicDesainer, setTerimaPicDesainer] = React.useState<number[]>([]);
+  const [terimaCatatanStudio, setTerimaCatatanStudio] = React.useState('');
   const [isDesignerPopoverOpen, setIsDesignerPopoverOpen] = React.useState(false);
 
   const handleOpenTerimaModal = () => {
@@ -165,6 +166,7 @@ export default function OrderDesainDetailPage() {
         ? order.pic_desainer.map((id: any) => Number(id))
         : []
     );
+    setTerimaCatatanStudio(order?.catatan_penerima || '');
     setIsTerimaModalOpen(true);
   };
 
@@ -174,12 +176,15 @@ export default function OrderDesainDetailPage() {
       orderDesainService.terimaOrder(orderId, {
         target_selesai: terimaTargetSelesai || null,
         pic_desainer: terimaPicDesainer,
+        catatan_penerima: terimaCatatanStudio.trim() || null,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['order-desain-detail', orderId] });
       queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
+      queryClient.invalidateQueries({ queryKey: ['parent-project'] });
       toast.success('Order desain berhasil diterima dan ditugaskan');
       setIsTerimaModalOpen(false);
+      setTerimaCatatanStudio('');
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Gagal menerima order');
@@ -334,6 +339,23 @@ export default function OrderDesainDetailPage() {
   const maxTahap = historyList.length > 0 ? Math.max(...historyList.map((p) => p.tahap)) : 0;
   const nextTahap = maxTahap + 1;
   const nextNamaTahap = nextTahap === 1 ? 'Desain Pertama' : `Revisi ${nextTahap - 1}`;
+  const latestProgres = historyList.length > 0
+    ? historyList.reduce((latest, curr) => (curr.tahap > latest.tahap ? curr : latest))
+    : undefined;
+  const isAlreadyAcc =
+    order.status === 'Selesai' ||
+    historyList.some((p) => p.status_approval === 'acc');
+  const isWaitingReview = Boolean(
+    latestProgres &&
+      latestProgres.status_approval !== 'revisi' &&
+      latestProgres.status_approval !== 'acc'
+  );
+  const isTambahDataDisabled = isAlreadyAcc || isWaitingReview;
+  const tambahDataDisabledReason = isAlreadyAcc
+    ? 'Desain sudah di-ACC, tidak dapat menambah data progres baru'
+    : isWaitingReview
+    ? `Menunggu keputusan review (Revisi / ACC) pada ${latestProgres?.nama_tahap}`
+    : undefined;
   const isChargeEligible = order.is_charge_eligible || nextTahap >= 4;
   const parentProject = order.parent_project || order.parentProject;
   const client = parentProject?.client;
@@ -451,7 +473,7 @@ export default function OrderDesainDetailPage() {
             </>
           )}
 
-          <Badge
+          {/* <Badge
             className={cn(
               'text-xs font-semibold',
               order.status === 'Selesai'
@@ -462,7 +484,7 @@ export default function OrderDesainDetailPage() {
             )}
           >
             {order.status}
-          </Badge>
+          </Badge> */}
 
           <Badge
             variant="outline"
@@ -501,7 +523,7 @@ export default function OrderDesainDetailPage() {
       </div>
 
       {/* Detail, Catatan & File Brief Banners */}
-      {(order.detail_pekerjaan || order.catatan_pengirim || order.file_url) && (
+      {(order.detail_pekerjaan || order.catatan_pengirim || order.catatan_penerima || order.file_url) && (
         <div className="space-y-2.5">
           {order.detail_pekerjaan && (
             <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs text-neutral-700">
@@ -514,6 +536,13 @@ export default function OrderDesainDetailPage() {
             <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs text-neutral-700">
               <span className="font-semibold text-neutral-800">Catatan dari Marketing: </span>
               {order.catatan_pengirim}
+            </div>
+          )}
+
+          {order.catatan_penerima && (
+            <div className="p-3 bg-blue-50/70 rounded-lg border border-blue-200 text-xs text-blue-800">
+              <span className="font-semibold text-blue-900">Catatan dari Studio: </span>
+              {order.catatan_penerima}
             </div>
           )}
 
@@ -603,14 +632,17 @@ export default function OrderDesainDetailPage() {
             </div>
 
             {/* Button Simpan Progres (Opens Modal) */}
-            <Button
-              size="sm"
-              onClick={() => setIsUploadProgresOpen(true)}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs"
-            >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              Tambah Data
-            </Button>
+            <span title={tambahDataDisabledReason}>
+              <Button
+                size="sm"
+                onClick={() => setIsUploadProgresOpen(true)}
+                disabled={isTambahDataDisabled}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                Tambah Data
+              </Button>
+            </span>
           </div>
         </CardHeader>
 
@@ -1571,9 +1603,6 @@ export default function OrderDesainDetailPage() {
                                 <Check className="h-3.5 w-3.5" />
                               </div>
                               <span className="font-medium text-slate-800">{designer.name}</span>
-                              {designer.email && (
-                                <span className="text-[11px] text-slate-400 ml-auto">{designer.email}</span>
-                              )}
                             </CommandItem>
                           );
                         })}
@@ -1585,6 +1614,21 @@ export default function OrderDesainDetailPage() {
               <p className="text-[11px] text-slate-400">
                 Pilih desainer yang ditugaskan (dapat memilih lebih dari satu desainer).
               </p>
+            </div>
+
+            {/* Catatan dari Studio */}
+            <div className="space-y-1.5">
+              <Label htmlFor="terima-catatan-studio" className="text-xs font-semibold text-slate-700">
+                Catatan dari Studio <span className="text-slate-400 font-normal">(Opsional)</span>
+              </Label>
+              <Textarea
+                id="terima-catatan-studio"
+                rows={3}
+                placeholder="Tuliskan catatan, penyesuaian jadwal, atau informasi dari tim Studio untuk Marketing..."
+                value={terimaCatatanStudio}
+                onChange={(e) => setTerimaCatatanStudio(e.target.value)}
+                className="text-xs resize-none"
+              />
             </div>
           </div>
 

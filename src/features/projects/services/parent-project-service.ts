@@ -56,6 +56,7 @@ export interface OrderDesainItem {
   detail_pekerjaan?: string | null;
   catatan_pengirim?: string | null;
   catatan_penerima?: string | null;
+  note?: string | null;
   file?: string | null;
   file_url?: string | null;
   status: 'Pending' | 'Diproses' | 'Selesai' | 'Ditolak' | string;

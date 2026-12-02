@@ -272,7 +272,6 @@ export default function ParentProjectDetailPage() {
   const [isAddProjectOpen, setIsAddProjectOpen] = React.useState(false);
   const [addProjectType, setAddProjectType] = React.useState<'new' | 'existing'>('new');
   const [newProjectName, setNewProjectName] = React.useState('');
-  const [newProjectPrioritas, setNewProjectPrioritas] = React.useState<'Normal' | 'Urgent'>('Normal');
   const [newProjectCatatan, setNewProjectCatatan] = React.useState('');
   const [selectedExistingProjectId, setSelectedExistingProjectId] = React.useState<string>('');
 
@@ -534,7 +533,6 @@ export default function ParentProjectDetailPage() {
         if (!newProjectName.trim()) throw new Error('Nama projek wajib diisi');
         return parentProjectService.addProject(parentId, {
           name: newProjectName.trim(),
-          prioritas: newProjectPrioritas,
           catatan: newProjectCatatan.trim() || undefined,
         });
       } else {
@@ -1240,7 +1238,7 @@ export default function ParentProjectDetailPage() {
                   Daftar Sub-Projek ({childProjects.length})
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Setiap sub-projek mengelola upload SPH, SPK, import item, serta upload BAST.
+                  Setiap sub-projek mengelola upload SPH, SPK, serta import item.
                 </CardDescription>
               </div>
             </div>
@@ -1273,14 +1271,13 @@ export default function ParentProjectDetailPage() {
                   <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs text-center">SPH</TableHead>
                   <TableHead className="min-w-[160px] font-bold text-slate-700 text-xs text-center">SPK</TableHead>
                   <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs text-center">Item Projek</TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs text-center">BAST</TableHead>
                   <TableHead className="w-[120px] font-bold text-slate-700 text-xs text-center">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {childProjects.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-10 text-slate-500">
+                    <TableCell colSpan={7} className="text-center py-10 text-slate-500">
                       <p className="text-sm font-semibold text-slate-700">Belum ada sub-projek</p>
                     </TableCell>
                   </TableRow>
@@ -1288,7 +1285,6 @@ export default function ParentProjectDetailPage() {
                   childProjects.map((cp, idx) => {
                     const hasSpk = !!cp.spk?.nomor_spk || !!cp.spk_number;
                     const hasSph = !!cp.sphs && cp.sphs.length > 0;
-                    const hasBast = !!cp.basts && cp.basts.length > 0;
 
                     return (
                       <TableRow key={cp.id} className="border-b border-slate-100 hover:bg-slate-50/60 transition-colors">
@@ -1413,26 +1409,6 @@ export default function ParentProjectDetailPage() {
                               {cp.items_count ?? 0} Item
                             </Button>
                           </Link>
-                        </TableCell>
-
-                        {/* BAST */}
-                        <TableCell className="text-center">
-                          {hasBast ? (
-                            <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-[10px]">
-                              BAST Selesai
-                            </Badge>
-                          ) : (
-                            <Link href={`/dashboard/projects-v2/marketing/bast`}>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-[11px] px-2 text-purple-600 border-purple-200 hover:bg-purple-50"
-                              >
-                                <FileCheck className="h-3 w-3 mr-1" />
-                                Kelola BAST
-                              </Button>
-                            </Link>
-                          )}
                         </TableCell>
 
                         {/* Aksi */}
@@ -1744,19 +1720,6 @@ export default function ParentProjectDetailPage() {
                   onChange={(e) => setNewProjectName(e.target.value)}
                   className="text-sm"
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Prioritas</Label>
-                <Select value={newProjectPrioritas} onValueChange={(val: any) => setNewProjectPrioritas(val)}>
-                  <SelectTrigger className="text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Normal">Normal</SelectItem>
-                    <SelectItem value="Urgent">Urgent</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
 
               <div className="space-y-1.5">

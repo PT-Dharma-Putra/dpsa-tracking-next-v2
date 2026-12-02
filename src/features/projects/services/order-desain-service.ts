@@ -5,6 +5,16 @@ import {
   PaginatedResponse,
 } from './parent-project-service';
 
+export interface OrderDesainMonthlyPerformanceItem {
+  month: number;
+  month_name: string;
+  total_project: number;
+  on_time: number;
+  late: number;
+  no_submit: number;
+  percentage: number;
+}
+
 export interface OrderDesainStats {
   total: number;
   pending: number;
@@ -12,6 +22,11 @@ export interface OrderDesainStats {
   selesai: number;
   mendesak: number;
   perlu_charge: number;
+  on_time_count?: number;
+  late_count?: number;
+  no_submit_count?: number;
+  on_time_percentage?: number;
+  monthly_performance?: OrderDesainMonthlyPerformanceItem[];
 }
 
 export interface DesignerUser {
@@ -28,6 +43,7 @@ export interface OrderDesainListParams {
   prioritas?: string;
   status_charge?: string;
   pic_desainer?: string | number;
+  ketepatan_waktu?: string;
 }
 
 export const orderDesainService = {
@@ -101,6 +117,7 @@ export const orderDesainService = {
     payload?: {
       target_selesai?: string | null;
       pic_desainer?: number[];
+      catatan_penerima?: string | null;
     }
   ) => {
     const { data } = await apiClient.post(`/order-desain/${id}/terima`, payload || {});
@@ -118,6 +135,11 @@ export const orderDesainService = {
       `/order-desain/${id}/update-status`,
       payload
     );
+    return data;
+  },
+
+  updateNote: async (id: number, note: string) => {
+    const { data } = await apiClient.post(`/order-desain/${id}/note`, { note });
     return data;
   },
 

@@ -20,7 +20,15 @@ import {
   Legend,
 } from 'recharts';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface MonthlyPerformanceItem {
   month: number;
@@ -37,6 +45,9 @@ interface MonthlyPerformanceDialogProps {
   onOpenChange: (open: boolean) => void;
   data?: MonthlyPerformanceItem[];
   year?: string;
+  title?: string;
+  description?: string;
+  totalLabel?: string;
 }
 
 export function MonthlyPerformanceDialog({
@@ -44,6 +55,9 @@ export function MonthlyPerformanceDialog({
   onOpenChange,
   data = [],
   year = 'all',
+  title,
+  description,
+  totalLabel = 'Total Projek',
 }: MonthlyPerformanceDialogProps) {
   const [isMounted, setIsMounted] = React.useState(false);
 
@@ -55,7 +69,8 @@ export function MonthlyPerformanceDialog({
   const displayYear = year && year !== 'all' ? year : currentYear;
 
   // Format short month name for chart
-  const chartData = (data || []).map((item) => ({
+  const safeData = Array.isArray(data) ? data : [];
+  const chartData = safeData.map((item) => ({
     ...item,
     short_month: item.month_name ? item.month_name.substring(0, 3) : `Bln ${item.month}`,
   }));
@@ -73,10 +88,11 @@ export function MonthlyPerformanceDialog({
       <DialogContent className='max-w-4xl max-h-[90vh] overflow-y-auto'>
         <DialogHeader>
           <DialogTitle className='text-lg font-bold text-slate-800'>
-            Tren Ketepatan Waktu Engineer — Tahun {displayYear}
+            {title || `Tren Ketepatan Waktu Engineer — Tahun ${displayYear}`}
           </DialogTitle>
           <DialogDescription className='text-xs text-slate-500'>
-            Statistik ketepatan waktu penyelesaian gambar kerja terhadap target selesai, dikelompokkan berdasarkan bulan SPK masuk.
+            {description ||
+              'Statistik ketepatan waktu penyelesaian gambar kerja terhadap target selesai, dikelompokkan berdasarkan bulan SPK masuk.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -85,9 +101,9 @@ export function MonthlyPerformanceDialog({
           <h4 className='text-xs font-semibold text-slate-700 mb-3'>
             Grafik Kinerja Bulanan ({displayYear})
           </h4>
-          <div className='h-64 w-full'>
-            {isMounted && chartData.length > 0 ? (
-              <ResponsiveContainer width='100%' height='100%'>
+          <div className='h-64 w-full min-w-0'>
+            {open && isMounted && chartData.length > 0 ? (
+              <ResponsiveContainer width='100%' height={256} minWidth={0}>
                 <ComposedChart data={chartData} margin={{ top: 10, right: 20, bottom: 0, left: -10 }}>
                   <CartesianGrid strokeDasharray='3 3' vertical={false} stroke='#e2e8f0' />
                   <XAxis
@@ -133,7 +149,7 @@ export function MonthlyPerformanceDialog({
                                 <span className='font-bold'>{row.no_submit}</span>
                               </div>
                               <div className='flex items-center justify-between gap-4 text-slate-700 border-t border-slate-100 pt-1'>
-                                <span>Total Projek:</span>
+                                <span>{totalLabel}:</span>
                                 <span className='font-bold'>{row.total_project}</span>
                               </div>
                               <div className='flex items-center justify-between gap-4 text-blue-600 border-t border-slate-100 pt-1 font-semibold'>
@@ -194,7 +210,7 @@ export function MonthlyPerformanceDialog({
             <TableHeader className='bg-slate-50'>
               <TableRow>
                 <TableHead className='text-xs font-bold text-slate-700'>Bulan</TableHead>
-                <TableHead className='text-xs font-bold text-slate-700 text-center'>Total Projek</TableHead>
+                <TableHead className='text-xs font-bold text-slate-700 text-center'>{totalLabel}</TableHead>
                 <TableHead className='text-xs font-bold text-emerald-700 text-center'>Tepat Waktu</TableHead>
                 <TableHead className='text-xs font-bold text-rose-700 text-center'>Terlambat</TableHead>
                 <TableHead className='text-xs font-bold text-slate-500 text-center'>Belum Submit</TableHead>
@@ -243,31 +259,33 @@ export function MonthlyPerformanceDialog({
                 );
               })}
             </TableBody>
-            <TableRow className='bg-slate-100/70 font-bold border-t-2 border-slate-200'>
-              <TableCell className='text-xs text-slate-800 py-2.5'>Total / Rata-rata</TableCell>
-              <TableCell className='text-xs text-center text-slate-800 py-2.5'>{totalProjects}</TableCell>
-              <TableCell className='text-xs text-center text-emerald-700 py-2.5'>{totalOnTime}</TableCell>
-              <TableCell className='text-xs text-center text-rose-700 py-2.5'>{totalLate}</TableCell>
-              <TableCell className='text-xs text-center text-slate-500 py-2.5'>{totalNoSubmit}</TableCell>
-              <TableCell className='text-xs text-center py-2.5'>
-                {evaluatedCount > 0 ? (
-                  <Badge
-                    variant='outline'
-                    className={
-                      overallPercentage >= 80
-                        ? 'border-emerald-300 bg-emerald-100 text-emerald-800 font-bold'
-                        : overallPercentage >= 60
-                        ? 'border-amber-300 bg-amber-100 text-amber-800 font-bold'
-                        : 'border-rose-300 bg-rose-100 text-rose-800 font-bold'
-                    }
-                  >
-                    {overallPercentage}%
-                  </Badge>
-                ) : (
-                  <span className='text-slate-400'>-</span>
-                )}
-              </TableCell>
-            </TableRow>
+            <TableFooter>
+              <TableRow className='bg-slate-100/70 font-bold border-t-2 border-slate-200'>
+                <TableCell className='text-xs text-slate-800 py-2.5'>Total / Rata-rata</TableCell>
+                <TableCell className='text-xs text-center text-slate-800 py-2.5'>{totalProjects}</TableCell>
+                <TableCell className='text-xs text-center text-emerald-700 py-2.5'>{totalOnTime}</TableCell>
+                <TableCell className='text-xs text-center text-rose-700 py-2.5'>{totalLate}</TableCell>
+                <TableCell className='text-xs text-center text-slate-500 py-2.5'>{totalNoSubmit}</TableCell>
+                <TableCell className='text-xs text-center py-2.5'>
+                  {evaluatedCount > 0 ? (
+                    <Badge
+                      variant='outline'
+                      className={
+                        overallPercentage >= 80
+                          ? 'border-emerald-300 bg-emerald-100 text-emerald-800 font-bold'
+                          : overallPercentage >= 60
+                          ? 'border-amber-300 bg-amber-100 text-amber-800 font-bold'
+                          : 'border-rose-300 bg-rose-100 text-rose-800 font-bold'
+                      }
+                    >
+                      {overallPercentage}%
+                    </Badge>
+                  ) : (
+                    <span className='text-slate-400'>-</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
           </Table>
         </div>
       </DialogContent>

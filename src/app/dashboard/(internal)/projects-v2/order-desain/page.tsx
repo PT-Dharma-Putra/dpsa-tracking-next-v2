@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import {
   Palette,
@@ -20,6 +20,7 @@ import {
   RefreshCw,
   FileText,
   UserCheck,
+  TrendingUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -48,6 +49,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { MonthlyPerformanceDialog } from '../_components/monthly-performance-dialog';
 import { cn } from '@/lib/utils';
 
 export default function OrderDesainStudioPage() {
@@ -59,7 +66,14 @@ export default function OrderDesainStudioPage() {
   const [statusFilter, setStatusFilter] = React.useState('all');
   const [prioritasFilter, setPrioritasFilter] = React.useState('all');
   const [picDesainerFilter, setPicDesainerFilter] = React.useState('all');
+  const [ketepatanWaktuFilter, setKetepatanWaktuFilter] = React.useState<'tepat_waktu' | 'terlambat' | ''>('');
+  const [isTrendModalOpen, setIsTrendModalOpen] = React.useState(false);
   const [page, setPage] = React.useState(1);
+
+  const handleKetepatanWaktuFilterClick = (val: 'tepat_waktu' | 'terlambat') => {
+    setKetepatanWaktuFilter((prev) => (prev === val ? '' : val));
+    setPage(1);
+  };
 
   // Fetch Designers for Filter
   const { data: designers = [] } = useQuery({
@@ -83,6 +97,7 @@ export default function OrderDesainStudioPage() {
     status: statusFilter !== 'all' ? statusFilter : undefined,
     prioritas: prioritasFilter !== 'all' ? prioritasFilter : undefined,
     pic_desainer: picDesainerFilter !== 'all' ? picDesainerFilter : undefined,
+    ketepatan_waktu: ketepatanWaktuFilter || undefined,
   };
 
   const { data, isLoading, refetch } = useQuery({
@@ -106,6 +121,19 @@ export default function OrderDesainStudioPage() {
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Gagal menerima order desain');
+    },
+  });
+
+  // Update Note Mutation
+  const updateNoteMutation = useMutation({
+    mutationFn: ({ id, note }: { id: number; note: string }) =>
+      orderDesainService.updateNote(id, note),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
+      toast.success('Note berhasil disimpan');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Gagal menyimpan note');
     },
   });
 
@@ -134,10 +162,10 @@ export default function OrderDesainStudioPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {/* Total */}
         <Card className="border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-3.5 flex items-center justify-between">
+          <CardContent className="p-3.5 flex items-center justify-between h-full">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Order</p>
               <p className="text-xl font-bold text-slate-900 mt-0.5">{stats?.total ?? 0}</p>
@@ -150,7 +178,7 @@ export default function OrderDesainStudioPage() {
 
         {/* Pending */}
         <Card className="border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-3.5 flex items-center justify-between">
+          <CardContent className="p-3.5 flex items-center justify-between h-full">
             <div>
               <p className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Pending</p>
               <p className="text-xl font-bold text-amber-700 mt-0.5">{stats?.pending ?? 0}</p>
@@ -163,7 +191,7 @@ export default function OrderDesainStudioPage() {
 
         {/* Diproses */}
         <Card className="border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-3.5 flex items-center justify-between">
+          <CardContent className="p-3.5 flex items-center justify-between h-full">
             <div>
               <p className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">Diproses</p>
               <p className="text-xl font-bold text-blue-700 mt-0.5">{stats?.diproses ?? 0}</p>
@@ -176,7 +204,7 @@ export default function OrderDesainStudioPage() {
 
         {/* Selesai */}
         <Card className="border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-3.5 flex items-center justify-between">
+          <CardContent className="p-3.5 flex items-center justify-between h-full">
             <div>
               <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Selesai</p>
               <p className="text-xl font-bold text-emerald-700 mt-0.5">{stats?.selesai ?? 0}</p>
@@ -186,6 +214,79 @@ export default function OrderDesainStudioPage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Ketepatan Waktu */}
+        <div className="col-span-2 sm:col-span-1 flex flex-col gap-2 p-3.5 rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
+            <div className="h-6 w-6 rounded bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
+              <Clock className="h-3.5 w-3.5" />
+            </div>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">
+              Ketepatan Waktu
+            </p>
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              <span
+                className={cn(
+                  'text-base font-bold',
+                  (stats?.on_time_percentage ?? 0) >= 80
+                    ? 'text-emerald-600'
+                    : (stats?.on_time_percentage ?? 0) >= 60
+                    ? 'text-amber-600'
+                    : 'text-rose-600'
+                )}
+              >
+                {stats?.on_time_percentage !== undefined && stats?.on_time_percentage !== null
+                  ? `${stats.on_time_percentage}%`
+                  : '-'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsTrendModalOpen(true)}
+                className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-0.5 cursor-pointer font-medium"
+                title="Lihat Tren Bulanan"
+              >
+                <TrendingUp className="h-3 w-3" />
+                <span>Tren</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-row gap-1.5 mt-auto">
+            {/* Tepat Waktu */}
+            <div
+              onClick={() => handleKetepatanWaktuFilterClick('tepat_waktu')}
+              className={cn(
+                'flex-1 flex items-center justify-between p-1.5 rounded-lg border cursor-pointer text-[10px] select-none transition-all',
+                ketepatanWaktuFilter === 'tepat_waktu'
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700 font-semibold ring-1 ring-emerald-400'
+                  : 'border-emerald-100 bg-emerald-50/50 hover:border-emerald-300 text-emerald-700'
+              )}
+              title="Filter order tepat waktu"
+            >
+              <span className="truncate mr-1">Tepat Waktu</span>
+              <span className="font-bold shrink-0">
+                {stats?.on_time_count ?? 0}
+              </span>
+            </div>
+
+            {/* Terlambat */}
+            <div
+              onClick={() => handleKetepatanWaktuFilterClick('terlambat')}
+              className={cn(
+                'flex-1 flex items-center justify-between p-1.5 rounded-lg border cursor-pointer text-[10px] select-none transition-all',
+                ketepatanWaktuFilter === 'terlambat'
+                  ? 'border-rose-500 bg-rose-50 text-rose-700 font-semibold ring-1 ring-rose-400'
+                  : 'border-rose-100 bg-rose-50/50 hover:border-rose-300 text-rose-700'
+              )}
+              title="Filter order terlambat"
+            >
+              <span className="truncate mr-1">Terlambat</span>
+              <span className="font-bold shrink-0">
+                {stats?.late_count ?? 0}
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Table Card with Toolbar inside */}
@@ -217,7 +318,7 @@ export default function OrderDesainStudioPage() {
                 }}
               >
                 <SelectTrigger className="h-9 text-sm border-slate-200">
-                  <SelectValue placeholder="Status Order" />
+                  <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Status</SelectItem>
@@ -286,16 +387,17 @@ export default function OrderDesainStudioPage() {
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Tanggal Order</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Acuan</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Selesai</TableHead>
-                <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Status</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">PIC Desainer</TableHead>
-                <TableHead className="w-[100px] font-bold text-slate-700 text-xs text-center">Status Order</TableHead>
+                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs text-center">Status</TableHead>
+                <TableHead className="min-w-[100px] font-bold text-slate-700 text-xs text-center">Tepat Waktu</TableHead>
+                <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Note</TableHead>
                 <TableHead className="w-[140px] font-bold text-slate-700 text-xs text-center">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={13} className="h-40 text-center">
+                  <TableCell colSpan={14} className="h-40 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
                       <RefreshCw className="h-6 w-6 animate-spin text-indigo-600" />
                       <p className="text-sm">Memuat daftar order desain...</p>
@@ -304,7 +406,7 @@ export default function OrderDesainStudioPage() {
                 </TableRow>
               ) : orders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={13} className="h-40 text-center">
+                  <TableCell colSpan={14} className="h-40 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
                       <Palette className="h-8 w-8 text-slate-300" />
                       <p className="text-sm font-medium text-slate-600">Tidak ada order desain</p>
@@ -318,7 +420,12 @@ export default function OrderDesainStudioPage() {
                 orders.map((item, idx) => {
                   const parentProject = item.parent_project || item.parentProject;
                   const client = parentProject?.client;
-                  const latestProgres = item.progres?.[0]; // ordered desc
+                  const latestProgres = item.progres?.length
+                    ? item.progres.reduce((latest, curr) =>
+                        curr.tahap > latest.tahap ? curr : latest
+                      )
+                    : undefined;
+                  const firstProgres = item.progres?.find((p) => p.tahap === 1);
                   const rowNumber = (meta.current_page - 1) * 15 + idx + 1;
                   const isUrgent = item.prioritas === '2';
 
@@ -432,48 +539,29 @@ export default function OrderDesainStudioPage() {
                         )}
                       </TableCell>
 
-                      {/* Tahap Terakhir */}
-                      <TableCell>
-                        {latestProgres ? (
-                          <Badge variant="outline" className={cn(
-                            "text-[10px] font-semibold",
-                            latestProgres.tahap === 1
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-blue-50 text-blue-700 border-blue-200"
-                          )}>
-                            {latestProgres.nama_tahap}
-                          </Badge>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 italic">Belum Ada Progres</span>
-                        )}
-                        {item.status_charge === 'perlu_charge' && (
-                          <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[9px] block w-fit mt-1">
-                            Perlu Charge
-                          </Badge>
-                        )}
-                        {item.status_charge === 'sudah_diberitahu' && (
-                          <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-[9px] block w-fit mt-1">
-                            Charge Terkirim
-                          </Badge>
-                        )}
-                      </TableCell>
-
                       {/* PIC Studio */}
                       <TableCell className="text-xs">
                         {item.desainer_list && item.desainer_list.length > 0 ? (
-                          <div className="space-y-0.5">
-                            <span className="font-medium text-slate-700 flex items-center gap-1">
-                              <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
-                              <span className="truncate max-w-[150px]" title={item.desainer_list.map((d) => d.name).join(', ')}>
-                                {item.desainer_list.map((d) => d.name).join(', ')}
-                              </span>
-                            </span>
+                          <div className="flex flex-col items-start gap-1">
+                            {item.desainer_list.map((d) => (
+                              <Badge
+                                key={d.id}
+                                variant="outline"
+                                className="text-[11px] bg-indigo-50 text-indigo-700 border-indigo-200 whitespace-nowrap"
+                              >
+                                {d.name}
+                              </Badge>
+                            ))}
                           </div>
                         ) : item.penerima?.name ? (
-                          <span className="font-medium text-slate-700 flex items-center gap-1">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
-                            {item.penerima.name}
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge
+                              variant="outline"
+                              className="text-[11px] bg-indigo-50 text-indigo-700 border-indigo-200 whitespace-nowrap"
+                            >
+                              {item.penerima.name}
+                            </Badge>
+                          </div>
                         ) : (
                           <span className="text-amber-600 font-semibold italic text-[11px]">
                             Belum Diterima
@@ -481,20 +569,126 @@ export default function OrderDesainStudioPage() {
                         )}
                       </TableCell>
 
-                      {/* Status */}
+                      {/* Status (Gabungan Status Order & Tahap Terakhir) */}
                       <TableCell className="text-center">
-                        <Badge
-                          className={cn(
-                            'text-[11px] font-semibold',
-                            item.status === 'Selesai'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : item.status === 'Diproses'
-                              ? 'bg-blue-50 text-blue-700 border-blue-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                        <div className="flex flex-col items-center gap-1">
+                          {item.status === 'Selesai' ? (
+                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px] font-semibold whitespace-nowrap">
+                              Selesai
+                            </Badge>
+                          ) : item.status === 'Ditolak' ? (
+                            <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[11px] font-semibold whitespace-nowrap">
+                              Ditolak
+                            </Badge>
+                          ) : latestProgres ? (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-[11px] font-semibold whitespace-nowrap',
+                                latestProgres.tahap === 1
+                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                  : 'bg-blue-50 text-blue-700 border-blue-200'
+                              )}
+                            >
+                              {latestProgres.nama_tahap}
+                            </Badge>
+                          ) : item.status === 'Diproses' ? (
+                            <Badge className="bg-sky-50 text-sky-700 border-sky-200 text-[11px] font-semibold whitespace-nowrap">
+                              Diproses
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[11px] font-semibold whitespace-nowrap">
+                              {item.status || 'Pending'}
+                            </Badge>
                           )}
-                        >
-                          {item.status}
-                        </Badge>
+
+                          {item.status_charge === 'perlu_charge' && (
+                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[9px] whitespace-nowrap">
+                              Perlu Charge
+                            </Badge>
+                          )}
+                          {item.status_charge === 'sudah_diberitahu' && (
+                            <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-[9px] whitespace-nowrap">
+                              Charge Terkirim
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      {/* Tepat Waktu (Opsi A: tanggal_selesai tahap 1 <= target_selesai) */}
+                      <TableCell className="text-center">
+                        {(() => {
+                          const target = item.target_selesai;
+                          const submit = firstProgres?.tanggal_selesai;
+                          if (!target || !submit) {
+                            return (
+                              <span className="text-muted-foreground italic text-[10px]">
+                                -
+                              </span>
+                            );
+                          }
+                          const isOnTime =
+                            startOfDay(new Date(submit)) <=
+                            startOfDay(new Date(target));
+                          return (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'font-bold text-[11px]',
+                                isOnTime
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-red-50 text-red-700 border-red-200'
+                              )}
+                            >
+                              {isOnTime ? 'Ya' : 'Tidak'}
+                            </Badge>
+                          );
+                        })()}
+                      </TableCell>
+
+                      {/* Note */}
+                      <TableCell>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-full justify-start font-normal text-xs px-2 truncate max-w-[140px]"
+                              title={item.note || 'Tambah note'}
+                            >
+                              {item.note ? (
+                                <span className="truncate">{item.note}</span>
+                              ) : (
+                                <span className="text-muted-foreground italic text-[10px]">
+                                  Add note...
+                                </span>
+                              )}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-80 p-4" align="start">
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between">
+                                <h4 className="font-medium text-sm">Studio Note</h4>
+                                <span className="text-[10px] text-muted-foreground">
+                                  Auto-saves on blur
+                                </span>
+                              </div>
+                              <textarea
+                                className="w-full min-h-[100px] text-xs p-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                placeholder="Type your note here..."
+                                defaultValue={item.note || ''}
+                                onBlur={(e) => {
+                                  if (e.target.value !== (item.note || '')) {
+                                    updateNoteMutation.mutate({
+                                      id: item.id,
+                                      note: e.target.value,
+                                    });
+                                  }
+                                }}
+                              />
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                       </TableCell>
 
                       {/* Aksi */}
@@ -556,6 +750,16 @@ export default function OrderDesainStudioPage() {
           </div>
         )}
       </Card>
+
+      {/* Modal Tren Ketepatan Waktu Bulanan */}
+      <MonthlyPerformanceDialog
+        open={isTrendModalOpen}
+        onOpenChange={setIsTrendModalOpen}
+        data={stats?.monthly_performance}
+        title={`Tren Ketepatan Waktu Studio — Tahun ${new Date().getFullYear()}`}
+        description="Statistik ketepatan waktu penyelesaian Desain Pertama (Tahap 1) terhadap target selesai Studio, dikelompokkan berdasarkan bulan tanggal order."
+        totalLabel="Total Order"
+      />
     </div>
   );
 }
