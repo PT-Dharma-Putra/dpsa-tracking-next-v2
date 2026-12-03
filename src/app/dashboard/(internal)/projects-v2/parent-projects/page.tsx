@@ -13,10 +13,8 @@ import {
   Eye,
   Pencil,
   Trash2,
-  RefreshCw,
   Building2,
   Palette,
-  Layers,
   ChevronLeft,
   ChevronRight,
   Check,
@@ -24,6 +22,7 @@ import {
   Loader2,
   Calendar,
   MoreHorizontal,
+  AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -32,9 +31,8 @@ import {
   ParentProject,
   ParentProjectListParams,
 } from '@/features/projects/services/parent-project-service';
-import { ClientService, Client } from '@/features/clients/services/client-service';
+import { ClientService } from '@/features/clients/services/client-service';
 
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -96,6 +94,35 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
+const getDesignStatusStyle = (status: string) => {
+  if (status === 'Selesai') {
+    return {
+      bg: 'bg-emerald-50 border-emerald-200',
+      color: 'text-emerald-700',
+      dot: 'bg-emerald-500',
+    };
+  }
+  if (status === 'Diproses') {
+    return {
+      bg: 'bg-blue-50 border-blue-200',
+      color: 'text-blue-700',
+      dot: 'bg-blue-500',
+    };
+  }
+  if (status === 'Ditolak') {
+    return {
+      bg: 'bg-red-50 border-red-200',
+      color: 'text-red-700',
+      dot: 'bg-red-500',
+    };
+  }
+  return {
+    bg: 'bg-amber-50 border-amber-200',
+    color: 'text-amber-700',
+    dot: 'bg-amber-500',
+  };
+};
+
 export default function ParentProjectsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -104,7 +131,6 @@ export default function ParentProjectsPage() {
   const [search, setSearch] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [pakaiDesainFilter, setPakaiDesainFilter] = React.useState<string>('all');
-  const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [page, setPage] = React.useState(1);
   const [perPage, setPerPage] = React.useState(10);
 
@@ -123,7 +149,6 @@ export default function ParentProjectsPage() {
     per_page: perPage,
     search: debouncedSearch || undefined,
     pakai_desain: pakaiDesainFilter !== 'all' ? pakaiDesainFilter : undefined,
-    status: statusFilter !== 'all' ? statusFilter : undefined,
   };
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -274,99 +299,188 @@ export default function ParentProjectsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="pt-4">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-          <FolderKanban className="h-7 w-7 text-indigo-600" />
+    <div className="flex flex-col gap-3 pt-3 md:pt-4 pb-4 font-sans">
+      {/* Compact Page Header - Dashboard Style */}
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-neutral-900 leading-none">
           Parent Projects
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Inisiasi pra-SPK untuk klien, kelola order desain, dan kelompokkan sub-projek ke dalam projek induk.
+        <p className="text-neutral-500 font-medium mt-1 flex flex-wrap items-center gap-2 text-xs">
+          <span className="bg-white border border-neutral-200 px-1.5 py-0.5 rounded text-neutral-600 text-[10px] font-bold uppercase tracking-wider shadow-sm">
+            Marketing
+          </span>
+          <span>Inisiasi pra-SPK untuk klien, kelola order desain, dan kelompokkan sub-projek.</span>
         </p>
       </div>
 
-      {/* Table Card (Toolbar: Search, Filter Semua Desain & Button Tambah di dalam card, diatas tabel) */}
-      <Card className="border-slate-200 shadow-sm bg-white overflow-hidden">
-        {/* Card Header / Toolbar */}
-        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 max-w-xl">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Cari nama parent project..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-9 text-sm border-slate-200"
-              />
+      {/* Main Table Card - Flush Edge-to-Edge */}
+      <div className="rounded-xl border border-neutral-200 shadow-sm bg-white overflow-hidden">
+        {/* Card Header & Toolbar */}
+        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/30 space-y-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+              <FolderKanban className="h-4 w-4 text-orange-600" />
             </div>
-
-            {/* Filter Semua Desain */}
-            <div className="w-full sm:w-[170px] shrink-0">
-              <Select
-                value={pakaiDesainFilter}
-                onValueChange={(val) => {
-                  setPakaiDesainFilter(val);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-sm border-slate-200">
-                  <SelectValue placeholder="Semua Desain" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Desain</SelectItem>
-                  <SelectItem value="true">Pakai Desain</SelectItem>
-                  <SelectItem value="false">Tanpa Desain</SelectItem>
-                </SelectContent>
-              </Select>
+            <div>
+              <h2 className="text-sm font-bold text-neutral-800 leading-none">
+                Daftar Parent Project
+              </h2>
+              <p className="text-[10px] text-neutral-500 mt-0.5">
+                {meta.total} Total Parent Project
+              </p>
             </div>
           </div>
 
-          {/* Button Tambah Parent Project */}
-          <Button
-            onClick={openCreateDialog}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm flex items-center gap-1.5 shrink-0 text-sm h-9"
-          >
-            <Plus className="h-4 w-4" />
-            Tambah Data
-          </Button>
+          {/* Search, Filter Dropdown & Tambah Data */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400" />
+                <Input
+                  placeholder="Cari nama parent project..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-8 h-8 text-xs bg-white border-neutral-200 focus-visible:ring-orange-500/20 focus-visible:border-orange-400"
+                />
+              </div>
+
+              <div className="w-full sm:w-[160px] shrink-0">
+                <Select
+                  value={pakaiDesainFilter}
+                  onValueChange={(val) => {
+                    setPakaiDesainFilter(val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-white border-neutral-200">
+                    <SelectValue placeholder="Semua Desain" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs">Semua Desain</SelectItem>
+                    <SelectItem value="true" className="text-xs">Pakai Desain</SelectItem>
+                    <SelectItem value="false" className="text-xs">Tanpa Desain</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Button
+              onClick={openCreateDialog}
+              size="sm"
+              className="h-8 bg-orange-600 hover:bg-orange-700 text-white shadow-sm text-xs font-semibold shrink-0 self-start md:self-auto"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Tambah Data
+            </Button>
+          </div>
         </div>
 
         {/* Table Content */}
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-slate-50/80">
-              <TableRow className="border-b border-slate-200">
-                <TableHead className="w-[50px] text-center font-bold text-slate-700">No</TableHead>
-                <TableHead className="min-w-[200px] font-bold text-slate-700">Nama</TableHead>
-                <TableHead className="min-w-[160px] font-bold text-slate-700">Client</TableHead>
-                <TableHead className="min-w-[130px] font-bold text-slate-700">Tanggal Order</TableHead>
-                <TableHead className="text-center font-bold text-slate-700">Pakai Desain</TableHead>
-                <TableHead className="min-w-[140px] font-bold text-slate-700">Status Desain</TableHead>
-                <TableHead className="text-center font-bold text-slate-700">Sub-Projek</TableHead>
-                <TableHead className="min-w-[200px] font-bold text-slate-700">Keterangan</TableHead>
-                <TableHead className="w-[80px] text-center font-bold text-slate-700">Aksi</TableHead>
+            <TableHeader className="bg-neutral-50/60">
+              <TableRow className="border-b border-neutral-100 hover:bg-transparent">
+                <TableHead className="w-[52px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 first:pl-4">
+                  No
+                </TableHead>
+                <TableHead className="min-w-[220px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Nama
+                </TableHead>
+                <TableHead className="min-w-[160px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Client
+                </TableHead>
+                <TableHead className="min-w-[125px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Tanggal Order
+                </TableHead>
+                <TableHead className="text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Desain
+                </TableHead>
+                <TableHead className="min-w-[140px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Status Desain
+                </TableHead>
+                <TableHead className="text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Sub-Projek
+                </TableHead>
+                <TableHead className="min-w-[200px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Keterangan
+                </TableHead>
+                <TableHead className="w-[72px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 last:pr-4">
+                  Aksi
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-40 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
-                      <RefreshCw className="h-6 w-6 animate-spin text-indigo-600" />
-                      <p className="text-sm">Memuat data parent project...</p>
+                Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={i} className="border-b border-neutral-100 hover:bg-transparent">
+                    <TableCell className="py-3 first:pl-4 text-center">
+                      <div className="h-3 w-5 bg-neutral-100 rounded animate-pulse mx-auto" />
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-44 bg-neutral-100 rounded animate-pulse" />
+                        <div className="h-2.5 w-24 bg-neutral-100 rounded animate-pulse" />
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="h-3.5 w-32 bg-neutral-100 rounded animate-pulse" />
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="h-3 w-24 bg-neutral-100 rounded animate-pulse" />
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="h-4 w-12 bg-neutral-100 rounded-full animate-pulse mx-auto" />
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="h-5 w-20 bg-neutral-100 rounded-full animate-pulse" />
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="h-5 w-16 bg-neutral-100 rounded-md animate-pulse mx-auto" />
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <div className="h-3 w-36 bg-neutral-100 rounded animate-pulse" />
+                    </TableCell>
+                    <TableCell className="py-3 last:pr-4">
+                      <div className="h-7 w-7 bg-neutral-100 rounded-md animate-pulse mx-auto" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : isError ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={9} className="h-48 text-center">
+                    <div className="flex flex-col items-center justify-center py-6">
+                      <div className="h-11 w-11 rounded-full bg-red-50 flex items-center justify-center mb-2.5">
+                        <AlertCircle className="h-5 w-5 text-red-500" />
+                      </div>
+                      <p className="text-sm font-semibold text-neutral-800 mb-0.5">
+                        Gagal memuat Parent Project
+                      </p>
+                      <p className="text-xs text-neutral-500 mb-3">
+                        Terjadi kesalahan saat mengambil data dari server.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => refetch()}
+                        className="h-8 text-xs border-neutral-200"
+                      >
+                        Coba Lagi
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
               ) : parentProjects.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-40 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
-                      <FolderKanban className="h-8 w-8 text-slate-300" />
-                      <p className="text-sm font-medium text-slate-600">Belum ada Parent Project</p>
-                      <p className="text-xs text-slate-400">
-                        Klik tombol "Tambah Parent Project" untuk membuat inisiasi projek pertama.
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={9} className="h-48 text-center">
+                    <div className="flex flex-col items-center justify-center py-6">
+                      <div className="h-11 w-11 rounded-full bg-neutral-50 border border-neutral-100 flex items-center justify-center mb-2.5">
+                        <FolderKanban className="h-5 w-5 text-neutral-300" />
+                      </div>
+                      <p className="text-sm font-semibold text-neutral-700 mb-0.5">
+                        Belum ada Parent Project
+                      </p>
+                      <p className="text-xs text-neutral-400">
+                        Klik tombol &quot;Tambah Data&quot; untuk membuat inisiasi projek pertama.
                       </p>
                     </div>
                   </TableCell>
@@ -375,89 +489,109 @@ export default function ParentProjectsPage() {
                 parentProjects.map((item, idx) => {
                   const order = item.order_desain || item.orderDesain;
                   const rowNumber = (meta.current_page - 1) * perPage + idx + 1;
+                  const subCount = item.projects_count ?? item.projects?.length ?? 0;
 
                   return (
-                    <TableRow key={item.id} className="hover:bg-slate-50/70 border-b border-slate-100 transition-colors">
-                      <TableCell className="text-center text-xs text-slate-500 font-medium">{rowNumber}</TableCell>
+                    <TableRow
+                      key={item.id}
+                      className="group hover:bg-orange-50/30 border-b border-neutral-100 transition-colors"
+                    >
+                      <TableCell className="py-2.5 first:pl-4 text-center text-xs text-neutral-400 font-medium">
+                        {rowNumber}
+                      </TableCell>
 
                       {/* Nama Parent Project */}
-                      <TableCell>
+                      <TableCell className="py-2.5">
                         <Link
                           href={`/dashboard/projects-v2/parent-projects/${item.id}`}
-                          className="font-semibold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1.5 text-sm"
+                          className="text-[13px] font-semibold text-neutral-900 group-hover:text-orange-600 transition-colors hover:underline block"
                         >
-                          <FolderKanban className="h-4 w-4 shrink-0 text-indigo-500" />
-                          <span>{item.nama}</span>
+                          {item.nama}
                         </Link>
                         {item.createdBy && (
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-neutral-400 mt-0.5">
                             Oleh: {item.createdBy.name}
                           </p>
                         )}
                       </TableCell>
 
                       {/* Client */}
-                      <TableCell>
-                        <div className="flex items-center gap-1.5 text-slate-700 text-sm">
-                          <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span className="font-medium">{item.client?.name || '-'}</span>
+                      <TableCell className="py-2.5">
+                        <div className="flex items-center gap-1.5 text-neutral-700 text-xs">
+                          <Building2 className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                          <span className="font-medium truncate max-w-[180px]" title={item.client?.name || ''}>
+                            {item.client?.name || '-'}
+                          </span>
                         </div>
                       </TableCell>
 
                       {/* Tanggal Order */}
-                      <TableCell className="text-xs text-slate-700 font-medium">
+                      <TableCell className="py-2.5 text-xs text-neutral-600 font-medium">
                         {item.tanggal_order ? (
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3 text-slate-400 shrink-0" />
+                          <div className="flex items-center gap-1.5">
+                            <Calendar className="h-3 w-3 text-neutral-400 shrink-0" />
                             <span>{format(new Date(item.tanggal_order), 'dd MMM yyyy', { locale: localeId })}</span>
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic">-</span>
+                          <span className="text-neutral-300">-</span>
                         )}
                       </TableCell>
 
                       {/* Pakai Desain */}
-                      <TableCell className="text-center">
+                      <TableCell className="py-2.5 text-center">
                         {item.pakai_desain ? (
-                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 text-xs font-semibold">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                             Ya
-                          </Badge>
+                          </span>
                         ) : (
-                          <Badge variant="outline" className="text-slate-500 border-slate-200 text-xs">
-                            Tidak
-                          </Badge>
+                          <span className="text-[11px] text-neutral-400 font-medium">Tidak</span>
                         )}
                       </TableCell>
 
                       {/* Status Desain */}
-                      <TableCell>
+                      <TableCell className="py-2.5">
                         {!item.pakai_desain ? (
-                          <span className="text-xs text-slate-400 italic">Tidak Perlu</span>
+                          <span className="text-[11px] text-neutral-400 italic">Tidak Perlu</span>
                         ) : !order ? (
-                          <Badge variant="secondary" className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none border bg-amber-50 text-amber-700 border-amber-200"
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full mr-1 bg-amber-500" />
                             Belum Order
                           </Badge>
                         ) : (
-                          <div className="space-y-1">
-                            <Badge
-                              className={cn(
-                                'text-xs font-semibold',
-                                order.status === 'Selesai'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : order.status === 'Diproses'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
-                              )}
-                            >
-                              {order.status}
-                            </Badge>
+                          <div className="flex flex-col items-start gap-1">
+                            {(() => {
+                              const st = getDesignStatusStyle(order.status);
+                              return (
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    'text-[10px] px-2 py-0 h-5 font-semibold shadow-none border',
+                                    st.bg,
+                                    st.color
+                                  )}
+                                >
+                                  <span className={cn('w-1.5 h-1.5 rounded-full mr-1', st.dot)} />
+                                  {order.status}
+                                </Badge>
+                              );
+                            })()}
                             {order.status_charge === 'perlu_charge' && (
-                              <Badge className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] block w-fit">
+                              <Badge
+                                variant="outline"
+                                className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] px-1.5 py-0 h-4 font-semibold shadow-none"
+                              >
                                 Perlu Charge
                               </Badge>
                             )}
                             {order.status_charge === 'sudah_diberitahu' && (
-                              <Badge className="bg-purple-50 text-purple-700 border-purple-200 text-[10px] block w-fit">
+                              <Badge
+                                variant="outline"
+                                className="bg-purple-50 text-purple-700 border-purple-200 text-[10px] px-1.5 py-0 h-4 font-semibold shadow-none"
+                              >
                                 Charge Dikirim
                               </Badge>
                             )}
@@ -466,49 +600,62 @@ export default function ParentProjectsPage() {
                       </TableCell>
 
                       {/* Sub Projek Count */}
-                      <TableCell className="text-center">
-                        <Badge variant="outline" className="bg-indigo-50/50 text-indigo-700 border-indigo-200 text-xs">
-                          {item.projects_count ?? item.projects?.length ?? 0} Projek
-                        </Badge>
+                      <TableCell className="py-2.5 text-center">
+                        <span
+                          className={cn(
+                            'inline-flex items-center justify-center rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                            subCount > 0
+                              ? 'bg-orange-50 text-orange-700 border border-orange-100'
+                              : 'bg-neutral-100 text-neutral-500'
+                          )}
+                        >
+                          {subCount} Projek
+                        </span>
                       </TableCell>
 
                       {/* Keterangan */}
-                      <TableCell>
-                        <p className="text-xs text-slate-600 line-clamp-2 max-w-[220px]" title={item.keterangan || ''}>
+                      <TableCell className="py-2.5 whitespace-normal">
+                        <p
+                          className="text-xs text-neutral-500 line-clamp-2 max-w-[220px] leading-relaxed"
+                          title={item.keterangan || ''}
+                        >
                           {item.keterangan || '-'}
                         </p>
                       </TableCell>
 
                       {/* Aksi */}
-                      <TableCell className="text-center">
+                      <TableCell className="py-2.5 last:pr-4 text-center">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
+                            <Button
+                              variant="ghost"
+                              className="h-7 w-7 p-0 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                            >
                               <span className="sr-only">Buka menu</span>
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
+                          <DropdownMenuContent align="end" className="w-36">
                             <DropdownMenuItem
                               onClick={() => router.push(`/dashboard/projects-v2/parent-projects/${item.id}`)}
-                              className="cursor-pointer"
+                              className="cursor-pointer text-xs"
                             >
-                              <Eye className="mr-2 h-4 w-4" />
+                              <Eye className="mr-2 h-3.5 w-3.5" />
                               Detail
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => openEditDialog(item)}
-                              className="cursor-pointer"
+                              className="cursor-pointer text-xs"
                             >
-                              <Pencil className="mr-2 h-4 w-4" />
+                              <Pencil className="mr-2 h-3.5 w-3.5" />
                               Edit
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              className="text-red-600 focus:text-red-600 cursor-pointer"
+                              className="text-red-600 focus:text-red-600 cursor-pointer text-xs"
                               onClick={() => setDeleteId(item.id)}
                             >
-                              <Trash2 className="mr-2 h-4 w-4" />
+                              <Trash2 className="mr-2 h-3.5 w-3.5" />
                               Hapus
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -522,18 +669,18 @@ export default function ParentProjectsPage() {
           </Table>
         </div>
 
-        {/* Pagination Footer */}
+        {/* Pagination Footer - Flush */}
         {meta.total > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-2.5 border-t border-neutral-100 bg-neutral-50/30 text-xs text-neutral-500">
             <div>
-              Menampilkan <span className="font-semibold text-slate-900">{meta.from}</span> -{' '}
-              <span className="font-semibold text-slate-900">{meta.to}</span> dari{' '}
-              <span className="font-semibold text-slate-900">{meta.total}</span> data
+              Menampilkan <span className="font-semibold text-neutral-800">{meta.from}</span> -{' '}
+              <span className="font-semibold text-neutral-800">{meta.to}</span> dari{' '}
+              <span className="font-semibold text-neutral-800">{meta.total}</span> data
             </div>
             <div className="flex flex-wrap items-center gap-3">
               {/* Dropdown Jumlah Baris */}
               <div className="flex items-center gap-1.5">
-                <span className="text-slate-500">Baris:</span>
+                <span className="text-neutral-500">Baris:</span>
                 <Select
                   value={perPage.toString()}
                   onValueChange={(val) => {
@@ -541,7 +688,7 @@ export default function ParentProjectsPage() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-8 w-[76px] text-xs bg-white border-slate-200">
+                  <SelectTrigger className="h-7 w-[70px] text-xs bg-white border-neutral-200">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -550,7 +697,6 @@ export default function ParentProjectsPage() {
                     <SelectItem value="100">100</SelectItem>
                   </SelectContent>
                 </Select>
-                {/* <span className="text-slate-500">baris</span> */}
               </div>
 
               {/* Tombol Pagination */}
@@ -558,20 +704,20 @@ export default function ParentProjectsPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 px-2 text-xs"
+                  className="h-7 px-2 text-xs bg-white border-neutral-200"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
                   <ChevronLeft className="h-3.5 w-3.5 mr-1" />
                   Sebelumnya
                 </Button>
-                <span className="px-2 text-xs font-medium">
-                  Halaman {page} dari {meta.last_page}
+                <span className="px-2 text-xs font-medium text-neutral-700">
+                  Hal. {page} / {meta.last_page}
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 px-2 text-xs"
+                  className="h-7 px-2 text-xs bg-white border-neutral-200"
                   disabled={page >= meta.last_page}
                   onClick={() => setPage((p) => p + 1)}
                 >
@@ -582,14 +728,16 @@ export default function ParentProjectsPage() {
             </div>
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Dialog Create / Edit Parent Project */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>{editingItem ? 'Edit Parent Project' : 'Tambah Parent Project'}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-base font-bold text-neutral-900">
+              {editingItem ? 'Edit Parent Project' : 'Tambah Parent Project'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-neutral-500">
               Isi data projek induk pra-SPK di bawah ini.
             </DialogDescription>
           </DialogHeader>
@@ -597,22 +745,22 @@ export default function ParentProjectsPage() {
           <div className="space-y-4 py-2">
             {/* Nama Parent Project */}
             <div className="space-y-1.5">
-              <Label htmlFor="nama" className="text-xs font-semibold">
-                Nama Parent Project <span className="text-rose-500">*</span>
+              <Label htmlFor="nama" className="text-xs font-semibold text-neutral-700">
+                Nama Parent Project <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="nama"
                 placeholder="Contoh: President Suite Lt 4 Gedung 2"
                 value={formNama}
                 onChange={(e) => setFormNama(e.target.value)}
-                className="text-sm"
+                className="text-sm border-neutral-200"
               />
             </div>
 
             {/* Client Select with Popover + Searchable Combobox */}
             <div className="space-y-1.5">
-              <Label htmlFor="client" className="text-xs font-semibold">
-                Client <span className="text-rose-500">*</span>
+              <Label htmlFor="client" className="text-xs font-semibold text-neutral-700">
+                Client <span className="text-red-500">*</span>
               </Label>
               <Popover open={clientPopoverOpen} onOpenChange={setClientPopoverOpen}>
                 <PopoverTrigger asChild>
@@ -620,7 +768,7 @@ export default function ParentProjectsPage() {
                     variant="outline"
                     role="combobox"
                     className={cn(
-                      'w-full justify-between font-normal text-sm border-slate-200 h-9',
+                      'w-full justify-between font-normal text-sm border-neutral-200 h-9',
                       !formClientId && 'text-muted-foreground'
                     )}
                   >
@@ -651,13 +799,13 @@ export default function ParentProjectsPage() {
                           >
                             <Check
                               className={cn(
-                                'mr-2 h-4 w-4',
+                                'mr-2 h-4 w-4 text-orange-600',
                                 client.id.toString() === formClientId
                                   ? 'opacity-100'
                                   : 'opacity-0'
                               )}
                             />
-                            <span className="font-medium text-slate-800">{client.name}</span>
+                            <span className="font-medium text-neutral-800">{client.name}</span>
                           </CommandItem>
                         ))}
                       </CommandGroup>
@@ -678,7 +826,7 @@ export default function ParentProjectsPage() {
 
             {/* Tanggal Order */}
             <div className="space-y-1.5">
-              <Label htmlFor="tanggal_order" className="text-xs font-semibold">
+              <Label htmlFor="tanggal_order" className="text-xs font-semibold text-neutral-700">
                 Tanggal Order
               </Label>
               <Input
@@ -686,18 +834,18 @@ export default function ParentProjectsPage() {
                 type="date"
                 value={formTanggalOrder}
                 onChange={(e) => setFormTanggalOrder(e.target.value)}
-                className="text-sm"
+                className="text-sm border-neutral-200"
               />
             </div>
 
             {/* Pakai Desain Switch */}
-            <div className="flex items-center justify-between rounded-lg border border-slate-200 p-3 bg-slate-50/50">
+            <div className="flex items-center justify-between rounded-lg border border-neutral-200 p-3 bg-neutral-50/60">
               <div className="space-y-0.5">
-                <Label htmlFor="pakai-desain" className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Palette className="h-4 w-4 text-indigo-600" />
+                <Label htmlFor="pakai-desain" className="text-sm font-semibold text-neutral-800 flex items-center gap-1.5 cursor-pointer">
+                  <Palette className="h-4 w-4 text-orange-600" />
                   Pakai Desain
                 </Label>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-neutral-500">
                   Aktifkan jika projek ini membutuhkan proses desain dari Studio.
                 </p>
               </div>
@@ -710,14 +858,16 @@ export default function ParentProjectsPage() {
 
             {/* Keterangan */}
             <div className="space-y-1.5">
-              <Label htmlFor="keterangan" className="text-xs font-semibold">Keterangan</Label>
+              <Label htmlFor="keterangan" className="text-xs font-semibold text-neutral-700">
+                Keterangan
+              </Label>
               <Textarea
                 id="keterangan"
                 rows={3}
                 placeholder="Catatan tambahan mengenai projek ini..."
                 value={formKeterangan}
                 onChange={(e) => setFormKeterangan(e.target.value)}
-                className="text-sm"
+                className="text-sm border-neutral-200"
               />
             </div>
           </div>
@@ -727,7 +877,7 @@ export default function ParentProjectsPage() {
               Batal
             </Button>
             <Button
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="bg-orange-600 hover:bg-orange-700 text-white"
               onClick={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
             >
@@ -749,7 +899,7 @@ export default function ParentProjectsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteMutation.isPending}>Batal</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-rose-600 hover:bg-rose-700 text-white"
+              className="bg-red-600 hover:bg-red-700 text-white"
               disabled={deleteMutation.isPending}
               onClick={() => deleteId && deleteMutation.mutate(deleteId)}
             >
