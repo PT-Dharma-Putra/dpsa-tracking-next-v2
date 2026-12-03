@@ -194,8 +194,10 @@ export const parentProjectService = {
         name: string;
         client_id: number;
         parent_project_id: number | null;
+        spk_number?: string | null;
         status: string;
         client?: { id: number; name: string } | null;
+        spk?: { id: number; project_id?: number; nomor_spk?: string | null } | null;
       }>
     >(`/parent-projects/${parentProjectId}/available-projects`);
     return data;

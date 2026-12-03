@@ -271,6 +271,7 @@ export default function ParentProjectDetailPage() {
   const [newProjectName, setNewProjectName] = React.useState('');
   const [newProjectCatatan, setNewProjectCatatan] = React.useState('');
   const [selectedExistingProjectId, setSelectedExistingProjectId] = React.useState<string>('');
+  const [existingProjectPopoverOpen, setExistingProjectPopoverOpen] = React.useState(false);
 
   // Upload SPH / SPK / BAST Dialog States per Child Project
   const [activeUploadModal, setActiveUploadModal] = React.useState<{
@@ -1739,24 +1740,87 @@ export default function ParentProjectDetailPage() {
                 <Label htmlFor="existing-proj" className="text-xs font-semibold">
                   Pilih Projek <span className="text-rose-500">*</span>
                 </Label>
-                <Select value={selectedExistingProjectId} onValueChange={setSelectedExistingProjectId}>
-                  <SelectTrigger className="text-sm">
-                    <SelectValue placeholder="Pilih projek eksisting..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {unassignedProjects.length === 0 ? (
-                      <div className="px-3 py-4 text-center text-xs text-slate-400">
-                        Tidak ada projek eksisting dengan klien yang sama yang tersedia.
-                      </div>
-                    ) : (
-                      unassignedProjects.map((p: any) => (
-                        <SelectItem key={p.id} value={String(p.id)}>
-                          {p.name} {p.client?.name ? `(${p.client.name})` : ''}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
+                {(() => {
+                  const selectedProj = unassignedProjects.find(
+                    (p: any) => String(p.id) === selectedExistingProjectId
+                  );
+                  const selectedNomorSpk =
+                    selectedProj?.spk?.nomor_spk || selectedProj?.spk_number;
+
+                  return (
+                    <Popover
+                      open={existingProjectPopoverOpen}
+                      onOpenChange={setExistingProjectPopoverOpen}
+                      modal={true}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="existing-proj"
+                          type="button"
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={existingProjectPopoverOpen}
+                          className={cn(
+                            'w-full justify-between text-sm font-normal h-9',
+                            !selectedProj && 'text-muted-foreground'
+                          )}
+                        >
+                          <span className="truncate">
+                            {selectedProj
+                              ? `${selectedProj.name}${selectedNomorSpk ? ` (${selectedNomorSpk})` : ''}`
+                              : 'Pilih projek eksisting...'}
+                          </span>
+                          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        className="w-[--radix-popover-trigger-width] p-0"
+                        align="start"
+                      >
+                        <Command>
+                          <CommandInput
+                            placeholder="Cari nama projek atau nomor SPK..."
+                            className="text-xs h-9"
+                          />
+                          <CommandList className="max-h-60">
+                            <CommandEmpty className="py-4 text-center text-xs text-slate-400">
+                              {unassignedProjects.length === 0
+                                ? 'Tidak ada projek eksisting dengan klien yang sama yang tersedia.'
+                                : 'Projek tidak ditemukan.'}
+                            </CommandEmpty>
+                            <CommandGroup>
+                              {unassignedProjects.map((p: any) => {
+                                const nomorSpk = p.spk?.nomor_spk || p.spk_number;
+                                const isSelected = String(p.id) === selectedExistingProjectId;
+                                return (
+                                  <CommandItem
+                                    key={p.id}
+                                    value={`${p.name} ${nomorSpk || ''} ${p.id}`}
+                                    onSelect={() => {
+                                      setSelectedExistingProjectId(String(p.id));
+                                      setExistingProjectPopoverOpen(false);
+                                    }}
+                                    className="text-xs cursor-pointer"
+                                  >
+                                    <Check
+                                      className={cn(
+                                        'mr-2 h-4 w-4 shrink-0',
+                                        isSelected ? 'opacity-100' : 'opacity-0'
+                                      )}
+                                    />
+                                    <span className="truncate">
+                                      {p.name} {nomorSpk ? `(${nomorSpk})` : ''}
+                                    </span>
+                                  </CommandItem>
+                                );
+                              })}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  );
+                })()}
                 <p className="text-[11px] text-slate-400">
                   Hanya menampilkan projek dengan klien yang sama yang belum terafiliasi dengan parent project lain.
                 </p>
