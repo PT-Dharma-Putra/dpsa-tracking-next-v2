@@ -3,7 +3,7 @@
 import { use, useState, useRef } from "react"
 import Link from "next/link"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Download, CheckCircle, CheckCircle2, AlertCircle, MessageSquare, PlusCircle, FileText, Eye, Upload, CalendarIcon, Lock, X, History, Clock, MapPin, Sparkles, Video, Image as ImageIcon, Loader2, AlertTriangle, Building2, Camera, Truck } from "lucide-react"
+import { ArrowLeft, Download, CheckCircle, CheckCircle2, AlertCircle, MessageSquare, PlusCircle, FileText, Eye, Upload, CalendarIcon, Lock, X, History, Clock, MapPin, Sparkles, Video, Image as ImageIcon, Loader2, AlertTriangle, Building2, Camera, Truck, Palette, FileCheck, ExternalLink, Calendar } from "lucide-react"
 import { ProjectService } from "@/features/projects/services/project-service"
 import { projectV2Service, SiteReadiness } from "@/features/projects/services/project-v2-service"
 import { DesignService, Design } from "@/features/projects/services/design-service"
@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { OverviewTab } from "@/features/projects/components/phases/overview-tab"
 import { ClientPengirimanTab } from "@/features/projects/components/phases/client-pengiriman-tab"
 import { SPHViewerDialog } from "@/features/projects/components/sph/sph-viewer-dialog"
@@ -250,11 +251,23 @@ function ProjectReadinessSummary({
         queryFn: () => projectV2Service.getSiteReadiness(projectId),
     });
 
-    const isTanpaDesain = projectV2?.need_design === 0 || project?.need_design === 0;
+    const parentOrderDesain =
+        (projectV2 as any)?.parent_project?.order_desain ||
+        (projectV2 as any)?.parentProject?.order_desain ||
+        (projectV2 as any)?.parentProject?.orderDesain ||
+        null;
+    const isParentDesignApproved = Boolean(
+        parentOrderDesain &&
+        (parentOrderDesain.status === 'Selesai' ||
+            (parentOrderDesain.progres || []).some((p: any) => p.status_approval === 'acc'))
+    );
+    const isTanpaDesain = !parentOrderDesain && (projectV2?.need_design === 0 || project?.need_design === 0);
     const designs = Array.isArray(designData) ? designData : [];
     const approvedClientDesign = designs.find((d: Design) => d.status === 'approved');
     const accDesign = projectV2?.designs?.[0]?.acc_design;
-    const isDesignApproved = isTanpaDesain || accDesign?.status?.toLowerCase() === 'approved' || !!approvedClientDesign;
+    const isDesignApproved = parentOrderDesain
+        ? isParentDesignApproved
+        : (isTanpaDesain || accDesign?.status?.toLowerCase() === 'approved' || !!approvedClientDesign);
 
     // Documents (SPK)
     const spkNumber = project.spk_number || (project as any).spk?.nomor_spk;
@@ -381,7 +394,12 @@ function DesignTabContent({ projectId, project }: { projectId: string; project?:
         queryFn: () => projectV2Service.getProject(Number(projectId)),
     });
 
-    const isTanpaDesain = projectV2?.need_design === 0 || project?.need_design === 0;
+    const parentOrderDesain =
+        (projectV2 as any)?.parent_project?.order_desain ||
+        (projectV2 as any)?.parentProject?.order_desain ||
+        (projectV2 as any)?.parentProject?.orderDesain ||
+        null;
+    const isTanpaDesain = !parentOrderDesain && (projectV2?.need_design === 0 || project?.need_design === 0);
 
     const designs = Array.isArray(designData) ? designData : [];
     const approvedClientDesign = designs.find((d: Design) => d.status === 'approved');
@@ -417,12 +435,317 @@ function DesignTabContent({ projectId, project }: { projectId: string; project?:
 
     if (isLoading) return <div>Loading designs...</div>;
 
+    if (parentOrderDesain) {
+        return <ParentOrderDesainHistorySection orderDesain={parentOrderDesain} />;
+    }
+
     return (
         <div className="space-y-6">
             {/* ACC Design Card */}
             <AccDesignCard projectV2={projectV2} approvedClientDesign={approvedClientDesign} isTanpaDesain={isTanpaDesain} />
         </div>
     )
+}
+
+function ParentOrderDesainHistorySection({ orderDesain }: { orderDesain: any }) {
+    const historyList: any[] = Array.isArray(orderDesain?.progres) ? orderDesain.progres : [];
+    const accProgres = historyList.find((p) => p.status_approval === 'acc');
+    const isApproved = orderDesain?.status === 'Selesai' || Boolean(accProgres);
+
+    return (
+        <div className="space-y-6">
+            {/* Ringkasan Order Desain */}
+            <Card className={cn(
+                "border shadow-sm bg-white",
+                isApproved ? "border-emerald-200 ring-1 ring-emerald-100" : "border-neutral-200"
+            )}>
+                <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <div className={cn(
+                            "h-9 w-9 rounded-full flex items-center justify-center shrink-0",
+                            isApproved ? "bg-emerald-100 text-emerald-600" : "bg-orange-100 text-orange-600"
+                        )}>
+                            <Palette className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <CardTitle className="text-base font-bold text-neutral-800">
+                                    Order Desain
+                                </CardTitle>
+                                <Badge className={cn(
+                                    "text-xs font-semibold",
+                                    isApproved
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : orderDesain.status === 'Diproses'
+                                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                                        : "bg-amber-50 text-amber-700 border-amber-200"
+                                )}>
+                                    {isApproved ? "Selesai (ACC)" : orderDesain.status}
+                                </Badge>
+                            </div>
+                            <CardDescription className="text-xs text-neutral-500 mt-0.5">
+                                Riwayat order desain dan persetujuan desain yang terhubung dengan projek ini.
+                            </CardDescription>
+                        </div>
+                    </div>
+
+                    <Link href={`/dashboard/external/order-desain/${orderDesain.id}`} className="shrink-0">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs border-orange-200 text-orange-700 hover:bg-orange-50"
+                        >
+                            Buka Halaman Order Desain
+                            <ExternalLink className="h-3.5 w-3.5 ml-1.5" />
+                        </Button>
+                    </Link>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-neutral-50/80 p-4 rounded-xl border border-neutral-100 text-xs">
+                        <div>
+                            <p className="text-neutral-500 font-medium">Jenis Order</p>
+                            <p className="text-sm font-semibold text-neutral-800 mt-1">
+                                {orderDesain.jenis_order?.includes('1') && orderDesain.jenis_order?.includes('2')
+                                    ? 'Desain Interior & Furniture'
+                                    : orderDesain.jenis_order === '2'
+                                    ? 'Desain Furniture'
+                                    : 'Desain Interior'}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-neutral-500 font-medium">Tanggal Order</p>
+                            <p className="text-sm font-semibold text-neutral-800 mt-1">
+                                {orderDesain.tanggal_order
+                                    ? format(new Date(orderDesain.tanggal_order), 'd MMMM yyyy', { locale: idLocale })
+                                    : orderDesain.created_at
+                                    ? format(new Date(orderDesain.created_at), 'd MMMM yyyy', { locale: idLocale })
+                                    : '-'}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-neutral-500 font-medium">Tanggal ACC</p>
+                            <p className="text-sm font-semibold text-neutral-800 mt-1">
+                                {accProgres?.tanggal_approval
+                                    ? format(new Date(accProgres.tanggal_approval), 'd MMMM yyyy', { locale: idLocale })
+                                    : '-'}
+                            </p>
+                        </div>
+                    </div>
+
+                    {accProgres?.file_acc_url && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg border border-emerald-100 bg-emerald-50/40">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <FileCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                                <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-neutral-800">File Desain yang Sudah ACC / Bukti ACC</p>
+                                    <p className="text-[11px] text-neutral-500">Tahap: {accProgres.nama_tahap}</p>
+                                </div>
+                            </div>
+                            <a
+                                href={accProgres.file_acc_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 bg-white border border-emerald-300 hover:bg-emerald-50 px-3.5 py-1.5 rounded-lg transition-colors shadow-xs shrink-0"
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                <span>Lihat / Download File ACC</span>
+                            </a>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Tabel History Progres Desain (Read-Only) */}
+            <Card className="border-neutral-200 shadow-sm bg-white overflow-hidden">
+                <CardHeader className="bg-neutral-50/70 border-b border-neutral-100 py-3.5 px-6">
+                    <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-orange-600" />
+                        <div>
+                            <CardTitle className="text-sm font-bold text-neutral-800">
+                                History Progres Desain ({historyList.length})
+                            </CardTitle>
+                            <CardDescription className="text-xs text-neutral-500">
+                                Riwayat tahapan desain, dokumen hasil desain, serta status revisi / ACC.
+                            </CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader className="bg-neutral-50/50">
+                                <TableRow className="border-b border-neutral-200">
+                                    <TableHead className="w-[50px] text-center font-bold text-neutral-700 text-xs">No</TableHead>
+                                    <TableHead className="min-w-[130px] font-bold text-neutral-700 text-xs">Tahap</TableHead>
+                                    <TableHead className="min-w-[120px] font-bold text-neutral-700 text-xs">File Desain</TableHead>
+                                    <TableHead className="min-w-[130px] font-bold text-neutral-700 text-xs">Tanggal Submit</TableHead>
+                                    <TableHead className="min-w-[110px] font-bold text-neutral-700 text-xs">Lama Review</TableHead>
+                                    <TableHead className="min-w-[140px] font-bold text-neutral-700 text-xs">Status Approval</TableHead>
+                                    <TableHead className="min-w-[165px] font-bold text-neutral-700 text-xs">Berkas Bukti (Revisi / ACC)</TableHead>
+                                    <TableHead className="min-w-[180px] font-bold text-neutral-700 text-xs">Keterangan</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {historyList.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={8} className="text-center py-8 text-xs text-neutral-400">
+                                            Belum ada progres desain yang diunggah oleh tim Studio.
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    historyList.map((p, idx) => (
+                                        <TableRow key={p.id} className="border-b border-neutral-100 hover:bg-neutral-50/60 text-xs">
+                                            <TableCell className="text-center text-neutral-500 font-medium">{idx + 1}</TableCell>
+                                            <TableCell>
+                                                <Badge
+                                                    variant="outline"
+                                                    className={cn(
+                                                        "font-bold text-xs whitespace-nowrap",
+                                                        p.tahap === 1
+                                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                            : "bg-blue-50 text-blue-700 border-blue-200"
+                                                    )}
+                                                >
+                                                    {p.nama_tahap}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {p.upload_file_url ? (
+                                                    <a
+                                                        href={p.upload_file_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 text-orange-600 hover:text-orange-800 font-semibold hover:underline whitespace-nowrap"
+                                                    >
+                                                        <Download className="h-3.5 w-3.5" />
+                                                        Unduh File
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-neutral-400 italic">Tidak ada file</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-neutral-600 whitespace-nowrap">
+                                                {p.created_at ? (
+                                                    <div className="space-y-0.5">
+                                                        <p className="font-medium text-neutral-700">
+                                                            {format(new Date(p.created_at), 'dd MMM yyyy', { locale: idLocale })}
+                                                        </p>
+                                                        <p className="text-[10px] text-neutral-400">
+                                                            {format(new Date(p.created_at), 'HH:mm')} WIB
+                                                        </p>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-neutral-400 italic">-</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200 whitespace-nowrap">
+                                                    <Clock className="h-3 w-3 text-neutral-500" />
+                                                    <span>{p.lama_hari_review ?? 0} Hari</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                {p.status_approval === 'acc' ? (
+                                                    <div className="space-y-1">
+                                                        <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                                                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                                            ACC
+                                                        </Badge>
+                                                        {p.tanggal_approval && (
+                                                            <p className="text-[11px] text-neutral-500 flex items-center gap-1 whitespace-nowrap">
+                                                                <Calendar className="h-3 w-3 text-emerald-600 shrink-0" />
+                                                                <span>{format(new Date(p.tanggal_approval), 'dd MMM yyyy', { locale: idLocale })}</span>
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                ) : p.status_approval === 'revisi' ? (
+                                                    <div className="space-y-1">
+                                                        <Badge className="bg-rose-50 text-rose-700 border-rose-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                                                            <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                                                            Revisi
+                                                        </Badge>
+                                                        {p.tanggal_approval && (
+                                                            <p className="text-[11px] text-neutral-500 flex items-center gap-1 whitespace-nowrap">
+                                                                <Calendar className="h-3 w-3 text-rose-500 shrink-0" />
+                                                                <span>{format(new Date(p.tanggal_approval), 'dd MMM yyyy', { locale: idLocale })}</span>
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 font-medium text-xs flex items-center gap-1 w-fit whitespace-nowrap">
+                                                        <Clock className="h-3.5 w-3.5 text-amber-600" />
+                                                        Sedang di Review
+                                                    </Badge>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                {p.status_approval === 'acc' ? (
+                                                    p.file_acc_url ? (
+                                                        <a
+                                                            href={p.file_acc_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline whitespace-nowrap"
+                                                        >
+                                                            <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                            Lihat File ACC
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-neutral-400 italic">Belum ada file ACC</span>
+                                                    )
+                                                ) : p.status_approval === 'revisi' ? (
+                                                    p.file_revisi_url ? (
+                                                        <a
+                                                            href={p.file_revisi_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline whitespace-nowrap"
+                                                        >
+                                                            <FileText className="h-3.5 w-3.5 text-rose-600" />
+                                                            Lihat PDF Revisi
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-neutral-400 italic">Belum ada PDF revisi</span>
+                                                    )
+                                                ) : p.file_revisi_url ? (
+                                                    <a
+                                                        href={p.file_revisi_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline whitespace-nowrap"
+                                                    >
+                                                        <FileText className="h-3.5 w-3.5 text-rose-600" />
+                                                        Lihat PDF Revisi
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-neutral-400 italic">Menunggu review</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="max-w-[220px] text-neutral-700">
+                                                <div className="space-y-1">
+                                                    {p.keterangan ? (
+                                                        <p className="line-clamp-2" title={p.keterangan}>{p.keterangan}</p>
+                                                    ) : (
+                                                        <span className="text-neutral-400 italic">-</span>
+                                                    )}
+                                                    {p.catatan_approval && (
+                                                        <div className="text-[11px] text-neutral-500 bg-neutral-50 p-1.5 rounded border border-neutral-200">
+                                                            <span className="font-semibold text-neutral-700">Catatan Review:</span> {p.catatan_approval}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
 }
 
 function AccDesignCard({ projectV2, approvedClientDesign, isTanpaDesain }: { projectV2?: any; approvedClientDesign?: Design; isTanpaDesain?: boolean }) {

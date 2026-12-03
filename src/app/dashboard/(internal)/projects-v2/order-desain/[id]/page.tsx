@@ -30,6 +30,8 @@ import {
   X,
   ChevronsUpDown,
   Users,
+  ExternalLink,
+  Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -152,6 +154,25 @@ export default function OrderDesainDetailPage() {
   const [terimaPicDesainer, setTerimaPicDesainer] = React.useState<number[]>([]);
   const [terimaCatatanStudio, setTerimaCatatanStudio] = React.useState('');
   const [isDesignerPopoverOpen, setIsDesignerPopoverOpen] = React.useState(false);
+
+  // Link Pendukung Modal State
+  const [isLinkPendukungModalOpen, setIsLinkPendukungModalOpen] = React.useState(false);
+  const [linkPendukungInput, setLinkPendukungInput] = React.useState('');
+
+  // Mutation: Save Link Pendukung
+  const saveLinkPendukungMutation = useMutation({
+    mutationFn: (link: string) =>
+      orderDesainService.updateLinkPendukung(orderId, link),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['order-desain-detail', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['parent-project'] });
+      toast.success('Link pendukung berhasil disimpan');
+      setIsLinkPendukungModalOpen(false);
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Gagal menyimpan link pendukung');
+    },
+  });
 
   const handleOpenTerimaModal = () => {
     setTerimaTargetSelesai(
@@ -446,6 +467,21 @@ export default function OrderDesainDetailPage() {
                   )}
                 </span>
               </span>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-[10px] px-2 bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 font-medium"
+                onClick={() => {
+                  setLinkPendukungInput(order.link_pendukung || '');
+                  setIsLinkPendukungModalOpen(true);
+                }}
+              >
+                <FileText className="h-3 w-3 mr-1" />
+                {order.link_pendukung
+                  ? 'Edit Link Pendukung'
+                  : 'Input Link Pendukung'}
+              </Button>
             </div>
           </div>
         </div>
@@ -523,7 +559,7 @@ export default function OrderDesainDetailPage() {
       </div>
 
       {/* Detail, Catatan & File Brief Banners */}
-      {(order.detail_pekerjaan || order.catatan_pengirim || order.catatan_penerima || order.file_url) && (
+      {(order.detail_pekerjaan || order.catatan_pengirim || order.catatan_penerima || order.file_url || order.link_pendukung) && (
         <div className="space-y-2.5">
           {order.detail_pekerjaan && (
             <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs text-neutral-700">
@@ -560,6 +596,36 @@ export default function OrderDesainDetailPage() {
               >
                 <Download className="h-3.5 w-3.5" />
                 Unduh Lampiran Brief
+              </a>
+            </div>
+          )}
+
+          {order.link_pendukung && (
+            <div className="flex items-center justify-between p-3 bg-orange-50/60 rounded-lg border border-orange-200 text-xs gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="h-4 w-4 text-orange-600 shrink-0" />
+                <div className="min-w-0">
+                  <span className="text-orange-900 font-semibold mr-2">Link Pendukung:</span>
+                  <span
+                    className="text-orange-800 truncate inline-block align-bottom max-w-[260px] sm:max-w-[480px]"
+                    title={order.link_pendukung}
+                  >
+                    {order.link_pendukung}
+                  </span>
+                </div>
+              </div>
+              <a
+                href={
+                  order.link_pendukung.startsWith('http')
+                    ? order.link_pendukung
+                    : `http://${order.link_pendukung}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-orange-700 hover:text-orange-900 font-semibold hover:underline inline-flex items-center gap-1 shrink-0"
+              >
+                Buka Link
+                <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
           )}
@@ -1659,6 +1725,58 @@ export default function OrderDesainDetailPage() {
             >
               <Check className="h-4 w-4 mr-1.5" />
               {terimaMutation.isPending ? 'Menyimpan...' : 'Terima & Tugaskan Order'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Link Pendukung */}
+      <Dialog
+        open={isLinkPendukungModalOpen}
+        onOpenChange={setIsLinkPendukungModalOpen}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-orange-700">
+              <FileText className="h-5 w-5" />
+              Input Link Pendukung
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">
+                Link Pendukung (URL)
+              </Label>
+              <Input
+                type="url"
+                placeholder="Masukkan link URL"
+                value={linkPendukungInput}
+                onChange={(e) => setLinkPendukungInput(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsLinkPendukungModalOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              size="sm"
+              className="bg-orange-600 hover:bg-orange-700"
+              onClick={() =>
+                saveLinkPendukungMutation.mutate(linkPendukungInput)
+              }
+              disabled={saveLinkPendukungMutation.isPending}
+            >
+              {saveLinkPendukungMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                'Simpan'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

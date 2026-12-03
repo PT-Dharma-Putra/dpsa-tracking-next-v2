@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from 'next/image';
 import { useRouter } from "next/navigation";
-import { Building2, LogOut, LayoutDashboard, Settings, FileText, ShoppingBag, ShoppingCart, CreditCard, User, LifeBuoy } from "lucide-react";
+import { Building2, LogOut, LayoutDashboard, Settings, FileText, ShoppingBag, ShoppingCart, CreditCard, User, LifeBuoy, Palette } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
     DropdownMenu,
@@ -86,6 +86,10 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
                         <NavLink href="/dashboard/external" active={pathname === "/dashboard/external"}>
                             <LayoutDashboard className="h-4 w-4 mr-2" />
                             Dashboard
+                        </NavLink>
+                        <NavLink href="/dashboard/external/order-desain" active={pathname.startsWith("/dashboard/external/order-desain")}>
+                            <Palette className="h-4 w-4 mr-2" />
+                            Order Desain
                         </NavLink>
                         <NavLink href="/dashboard/external/finance" active={pathname.startsWith("/dashboard/external/finance")}>
                             <CreditCard className="h-4 w-4 mr-2" />

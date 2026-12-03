@@ -143,6 +143,13 @@ export const orderDesainService = {
     return data;
   },
 
+  updateLinkPendukung: async (id: number, link_pendukung: string) => {
+    const { data } = await apiClient.post(`/order-desain/${id}/link-pendukung`, {
+      link_pendukung,
+    });
+    return data;
+  },
+
   uploadProgres: async (
     id: number,
     payload: {
