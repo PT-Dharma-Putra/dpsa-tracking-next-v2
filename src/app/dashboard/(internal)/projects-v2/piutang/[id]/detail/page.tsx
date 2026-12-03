@@ -1636,7 +1636,7 @@ export default function PiutangDetailPage() {
                     {fileInput ? 'Ganti File Dokumen' : 'Pilih File Dokumen'}
                   </span>
                   <span className='text-[10px] text-neutral-400'>
-                    Maksimal 10 MB (Format: PDF, JPG, JPEG, PNG)
+                    Maksimal 5 MB (Format: PDF, JPG, JPEG, PNG)
                   </span>
                 </div>
 
@@ -1657,8 +1657,8 @@ export default function PiutangDetailPage() {
                           setFileInput(null);
                           return;
                         }
-                        if (file.size > 10 * 1024 * 1024) {
-                          setFileError('Ukuran file melebihi batas maksimal 10 MB.');
+                        if (file.size > 5 * 1024 * 1024) {
+                          setFileError('Ukuran file melebihi batas maksimal 5 MB.');
                           if (fileRef.current) fileRef.current.value = '';
                           setFileInput(null);
                           return;

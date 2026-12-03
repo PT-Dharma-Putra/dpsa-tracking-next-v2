@@ -276,7 +276,7 @@ export function ListSpkMasukFormDialog({
                         </Button>
                         <Button type="submit" disabled={mutation.isPending} className="bg-orange-600 hover:bg-orange-700 text-white">
                             {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {isEdit ? "Simpan Perubahan" : "Simpan Data"}
+                            {isEdit ? "Update" : "Submit"}
                         </Button>
                     </DialogFooter>
                 </form>
