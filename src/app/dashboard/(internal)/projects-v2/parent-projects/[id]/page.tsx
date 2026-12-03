@@ -855,18 +855,7 @@ export default function ParentProjectDetailPage() {
                           )}
                         </div>
                       )}
-                      <Badge
-                        className={cn(
-                          'text-xs font-semibold',
-                          orderDesain.status === 'Selesai'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : orderDesain.status === 'Diproses'
-                            ? 'bg-blue-50 text-blue-700 border-blue-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                        )}
-                      >
-                        {orderDesain.status}
-                      </Badge>
+
                       <Badge
                         variant="outline"
                         className={cn(
@@ -1714,7 +1703,7 @@ export default function ParentProjectDetailPage() {
                 </Label>
                 <Input
                   id="proj-name"
-                  placeholder="Contoh: Pekerjaan Ruang Poli Anak Lantai 2"
+                  placeholder="Contoh: Pekerjaan Pengadaan Furniture Top Up Kemala"
                   value={newProjectName}
                   onChange={(e) => setNewProjectName(e.target.value)}
                   className="text-sm"
