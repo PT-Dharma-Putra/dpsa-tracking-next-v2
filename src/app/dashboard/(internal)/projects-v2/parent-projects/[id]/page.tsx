@@ -140,15 +140,12 @@ export default function ParentProjectDetailPage() {
     enabled: !!parentId,
   });
 
-  // Fetch all projects (for linking existing project)
-  const { data: allProjectsData } = useQuery({
-    queryKey: ['all-projects-unassigned'],
-    queryFn: () => projectV2Service.getProjects({}),
+  // Fetch unassigned projects with the same client as this parent project
+  const { data: unassignedProjects = [] } = useQuery({
+    queryKey: ['parent-project-available-projects', parentId],
+    queryFn: () => parentProjectService.getAvailableProjects(parentId),
     enabled: !!parentId,
   });
-  const unassignedProjects = (allProjectsData?.data || []).filter(
-    (p: any) => !p.parent_project_id || p.parent_project_id === parentId
-  );
 
   // Order Desain Dialog State
   const [isOrderDesainOpen, setIsOrderDesainOpen] = React.useState(false);
@@ -544,6 +541,7 @@ export default function ParentProjectDetailPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['parent-project', parentId] });
+      queryClient.invalidateQueries({ queryKey: ['parent-project-available-projects', parentId] });
       toast.success('Projek berhasil ditambahkan ke Parent Project ini');
       setIsAddProjectOpen(false);
       setNewProjectName('');
@@ -1696,16 +1694,16 @@ export default function ParentProjectDetailPage() {
               <Layers className="h-5 w-5 text-indigo-600" />
               Tambah Projek ke Parent Project
             </DialogTitle>
-            {/* <DialogDescription>
+            <DialogDescription>
               Pilih apakah ingin membuat projek baru atau mengaitkan projek yang sudah ada.
-            </DialogDescription> */}
+            </DialogDescription>
           </DialogHeader>
 
           <Tabs value={addProjectType} onValueChange={(val: any) => setAddProjectType(val)} className="w-full">
-            {/* <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="new">Buat Projek Baru</TabsTrigger>
               <TabsTrigger value="existing">Kaitkan Projek Eksisting</TabsTrigger>
-            </TabsList> */}
+            </TabsList>
 
             {/* Tab: Buat Projek Baru */}
             <TabsContent value="new" className="space-y-4 pt-3">
@@ -1746,15 +1744,21 @@ export default function ParentProjectDetailPage() {
                     <SelectValue placeholder="Pilih projek eksisting..." />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
-                    {unassignedProjects.map((p: any) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.name} {p.client?.name ? `(${p.client.name})` : ''}
-                      </SelectItem>
-                    ))}
+                    {unassignedProjects.length === 0 ? (
+                      <div className="px-3 py-4 text-center text-xs text-slate-400">
+                        Tidak ada projek eksisting dengan klien yang sama yang tersedia.
+                      </div>
+                    ) : (
+                      unassignedProjects.map((p: any) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          {p.name} {p.client?.name ? `(${p.client.name})` : ''}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-slate-400">
-                  Hanya menampilkan projek yang belum terafiliasi dengan parent project lain.
+                  Hanya menampilkan projek dengan klien yang sama yang belum terafiliasi dengan parent project lain.
                 </p>
               </div>
             </TabsContent>

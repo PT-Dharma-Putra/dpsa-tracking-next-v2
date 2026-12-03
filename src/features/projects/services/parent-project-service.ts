@@ -187,6 +187,20 @@ export const parentProjectService = {
     return data;
   },
 
+  getAvailableProjects: async (parentProjectId: number) => {
+    const { data } = await apiClient.get<
+      Array<{
+        id: number;
+        name: string;
+        client_id: number;
+        parent_project_id: number | null;
+        status: string;
+        client?: { id: number; name: string } | null;
+      }>
+    >(`/parent-projects/${parentProjectId}/available-projects`);
+    return data;
+  },
+
   addProject: async (
     parentProjectId: number,
     payload: {
