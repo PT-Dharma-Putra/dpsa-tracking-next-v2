@@ -4391,7 +4391,7 @@ export function ProjectsV2Table({
                 </SelectContent>
               </Select>
             </div>
-            {!onlyShowDetail && !showAllDashboard && (
+            {/* {!onlyShowDetail && !showAllDashboard && (
               <Button
                 onClick={handleCreate}
                 className='bg-orange-600 hover:bg-orange-700'
@@ -4399,7 +4399,7 @@ export function ProjectsV2Table({
                 <Plus className='mr-2 h-4 w-4' />
                 New Project
               </Button>
-            )}
+            )} */}
           </div>
 
           {(showProduksi || showPerencanaan || showPengirimanV2 || showQC) && selectedProjectIds.length > 0 && (
