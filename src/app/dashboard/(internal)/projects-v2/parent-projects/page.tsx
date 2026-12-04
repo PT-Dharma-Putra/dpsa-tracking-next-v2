@@ -23,6 +23,7 @@ import {
   Calendar,
   MoreHorizontal,
   AlertCircle,
+  User,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -383,6 +384,9 @@ export default function ParentProjectsPage() {
                 <TableHead className="w-[52px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 first:pl-4">
                   No
                 </TableHead>
+                <TableHead className="min-w-[150px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Marketing
+                </TableHead>
                 <TableHead className="min-w-[220px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                   Nama
                 </TableHead>
@@ -417,6 +421,9 @@ export default function ParentProjectsPage() {
                       <div className="h-3 w-5 bg-neutral-100 rounded animate-pulse mx-auto" />
                     </TableCell>
                     <TableCell className="py-3">
+                      <div className="h-3.5 w-28 bg-neutral-100 rounded animate-pulse" />
+                    </TableCell>
+                    <TableCell className="py-3">
                       <div className="space-y-1.5">
                         <div className="h-3.5 w-44 bg-neutral-100 rounded animate-pulse" />
                         <div className="h-2.5 w-24 bg-neutral-100 rounded animate-pulse" />
@@ -447,7 +454,7 @@ export default function ParentProjectsPage() {
                 ))
               ) : isError ? (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={9} className="h-48 text-center">
+                  <TableCell colSpan={10} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center py-6">
                       <div className="h-11 w-11 rounded-full bg-red-50 flex items-center justify-center mb-2.5">
                         <AlertCircle className="h-5 w-5 text-red-500" />
@@ -471,7 +478,7 @@ export default function ParentProjectsPage() {
                 </TableRow>
               ) : parentProjects.length === 0 ? (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={9} className="h-48 text-center">
+                  <TableCell colSpan={10} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center py-6">
                       <div className="h-11 w-11 rounded-full bg-neutral-50 border border-neutral-100 flex items-center justify-center mb-2.5">
                         <FolderKanban className="h-5 w-5 text-neutral-300" />
@@ -498,6 +505,19 @@ export default function ParentProjectsPage() {
                     >
                       <TableCell className="py-2.5 first:pl-4 text-center text-xs text-neutral-400 font-medium">
                         {rowNumber}
+                      </TableCell>
+
+                      {/* Marketing */}
+                      <TableCell className="py-2.5">
+                        <div className="flex items-center gap-1.5 text-neutral-700 text-xs">
+                          <User className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                          <span
+                            className="font-medium truncate max-w-[150px]"
+                            title={item.marketing?.name || ''}
+                          >
+                            {item.marketing?.name || '-'}
+                          </span>
+                        </div>
                       </TableCell>
 
                       {/* Nama Parent Project */}
@@ -827,7 +847,7 @@ export default function ParentProjectsPage() {
             {/* Tanggal Order */}
             <div className="space-y-1.5">
               <Label htmlFor="tanggal_order" className="text-xs font-semibold text-neutral-700">
-                Tanggal Order
+                Tanggal Order Projek
               </Label>
               <Input
                 id="tanggal_order"

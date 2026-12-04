@@ -4,6 +4,7 @@ export interface ParentProject {
   id: number;
   nama: string;
   client_id: number;
+  marketing_id?: number | null;
   pakai_desain: boolean;
   keterangan: string | null;
   tanggal_order?: string | null;
@@ -19,6 +20,10 @@ export interface ParentProject {
     address?: string | null;
     phone?: string | null;
     email?: string | null;
+  } | null;
+  marketing?: {
+    id: number;
+    name: string;
   } | null;
   createdBy?: {
     id: number;
@@ -123,6 +128,7 @@ export interface ParentProjectListParams {
   per_page?: number;
   search?: string;
   client_id?: string | number;
+  marketing_id?: string | number;
   pakai_desain?: string | boolean;
   status?: string;
 }
@@ -143,6 +149,13 @@ export interface PaginatedResponse<T> {
 }
 
 export const parentProjectService = {
+  getMarketings: async () => {
+    const { data } = await apiClient.get<Array<{ id: number; name: string }>>(
+      '/parent-projects/marketings'
+    );
+    return data;
+  },
+
   getParentProjects: async (params?: ParentProjectListParams) => {
     const { data } = await apiClient.get<PaginatedResponse<ParentProject>>(
       '/parent-projects',
@@ -159,6 +172,7 @@ export const parentProjectService = {
   createParentProject: async (payload: {
     nama: string;
     client_id: number;
+    marketing_id?: number | null;
     pakai_desain: boolean;
     tanggal_order?: string | null;
     keterangan?: string | null;
@@ -172,6 +186,7 @@ export const parentProjectService = {
     payload: {
       nama: string;
       client_id: number;
+      marketing_id?: number | null;
       pakai_desain: boolean;
       tanggal_order?: string | null;
       keterangan?: string | null;
