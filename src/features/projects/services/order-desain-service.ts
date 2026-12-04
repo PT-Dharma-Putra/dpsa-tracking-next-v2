@@ -69,6 +69,7 @@ export const orderDesainService = {
     parentProjectId: number,
     payload: {
       no_order?: string | null;
+      tanggal_order?: string | null;
       jenis_order?: string[] | string;
       target_selesai?: string | null;
       target_acuan?: string | null;
@@ -81,6 +82,7 @@ export const orderDesainService = {
   ) => {
     const formData = new FormData();
     if (payload.no_order) formData.append('no_order', payload.no_order);
+    if (payload.tanggal_order) formData.append('tanggal_order', payload.tanggal_order);
     if (payload.jenis_order) {
       const val = Array.isArray(payload.jenis_order) ? payload.jenis_order.join(',') : payload.jenis_order;
       formData.append('jenis_order', val);
@@ -115,6 +117,7 @@ export const orderDesainService = {
   terimaOrder: async (
     id: number,
     payload?: {
+      tanggal_diterima?: string | null;
       target_selesai?: string | null;
       pic_desainer?: number[];
       catatan_penerima?: string | null;

@@ -150,6 +150,7 @@ export default function OrderDesainDetailPage() {
 
   // Terima Order Modal State
   const [isTerimaModalOpen, setIsTerimaModalOpen] = React.useState(false);
+  const [terimaTanggalDiterima, setTerimaTanggalDiterima] = React.useState('');
   const [terimaTargetSelesai, setTerimaTargetSelesai] = React.useState('');
   const [terimaPicDesainer, setTerimaPicDesainer] = React.useState<number[]>([]);
   const [terimaCatatanStudio, setTerimaCatatanStudio] = React.useState('');
@@ -175,6 +176,11 @@ export default function OrderDesainDetailPage() {
   });
 
   const handleOpenTerimaModal = () => {
+    setTerimaTanggalDiterima(
+      order?.tanggal_diterima
+        ? format(new Date(order.tanggal_diterima), 'yyyy-MM-dd')
+        : format(new Date(), 'yyyy-MM-dd')
+    );
     setTerimaTargetSelesai(
       order?.target_selesai
         ? order.target_selesai.substring(0, 10)
@@ -195,6 +201,7 @@ export default function OrderDesainDetailPage() {
   const terimaMutation = useMutation({
     mutationFn: () =>
       orderDesainService.terimaOrder(orderId, {
+        tanggal_diterima: terimaTanggalDiterima || null,
         target_selesai: terimaTargetSelesai || null,
         pic_desainer: terimaPicDesainer,
         catatan_penerima: terimaCatatanStudio.trim() || null,
@@ -1566,6 +1573,23 @@ export default function OrderDesainDetailPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-sm">
+            {/* Tanggal Order Desain Diterima */}
+            <div className="space-y-1.5">
+              <Label htmlFor="terima-tanggal-diterima" className="text-xs font-semibold text-slate-700">
+                Tanggal Order Desain Diterima <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="terima-tanggal-diterima"
+                type="date"
+                value={terimaTanggalDiterima}
+                onChange={(e) => setTerimaTanggalDiterima(e.target.value)}
+                className="h-9 text-xs"
+              />
+              <p className="text-[11px] text-slate-400">
+                Tanggal penerimaan order desain oleh tim Studio.
+              </p>
+            </div>
+
             {/* Target Acuan (Disabled) */}
             <div className="space-y-1.5">
               <Label htmlFor="terima-target-acuan" className="text-xs font-semibold text-slate-700">
@@ -1711,6 +1735,10 @@ export default function OrderDesainDetailPage() {
               type="button"
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
               onClick={() => {
+                if (!terimaTanggalDiterima) {
+                  toast.error('Tanggal order desain diterima wajib diisi');
+                  return;
+                }
                 if (!terimaTargetSelesai) {
                   toast.error('Target selesai wajib diisi');
                   return;
@@ -1739,13 +1767,13 @@ export default function OrderDesainDetailPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-orange-700">
               <FileText className="h-5 w-5" />
-              Input Link Pendukung
+              Input Link File Pendukung
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">
-                Link Pendukung (URL)
+                Link File Pendukung (URL)
               </Label>
               <Input
                 type="url"

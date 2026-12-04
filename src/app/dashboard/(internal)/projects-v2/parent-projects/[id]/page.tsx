@@ -147,6 +147,7 @@ export default function ParentProjectDetailPage() {
   // Order Desain Dialog State
   const [isOrderDesainOpen, setIsOrderDesainOpen] = React.useState(false);
   const [orderNoOrder, setOrderNoOrder] = React.useState('');
+  const [orderTanggalOrder, setOrderTanggalOrder] = React.useState('');
   const [orderJenisOrder, setOrderJenisOrder] = React.useState<string[]>(['1']);
   const [orderTargetAcuan, setOrderTargetAcuan] = React.useState('');
   const [orderPrioritas, setOrderPrioritas] = React.useState<'1' | '2'>('1');
@@ -172,6 +173,7 @@ export default function ParentProjectDetailPage() {
     const todayStr = format(new Date(), 'yyyyMMdd');
     const defaultNo = `OD/${todayStr}/${parentId}/01`;
     setOrderNoOrder(defaultNo);
+    setOrderTanggalOrder(format(new Date(), 'yyyy-MM-dd'));
     setOrderJenisOrder(['1']);
     setOrderTargetAcuan('');
     setOrderPrioritas('1');
@@ -470,11 +472,15 @@ export default function ParentProjectDetailPage() {
       if (!orderNoOrder.trim()) {
         throw new Error('Nomor order wajib diisi');
       }
+      if (!orderTanggalOrder) {
+        throw new Error('Tanggal order desain wajib diisi');
+      }
       if (orderJenisOrder.length === 0) {
         throw new Error('Pilih minimal satu jenis order (Desain Interior atau Desain Furniture)');
       }
       return orderDesainService.createOrderDesain(parentId, {
         no_order: orderNoOrder.trim(),
+        tanggal_order: orderTanggalOrder || null,
         jenis_order: orderJenisOrder,
         target_acuan: orderTargetAcuan || null,
         target_selesai: orderTargetAcuan || null,
@@ -490,6 +496,7 @@ export default function ParentProjectDetailPage() {
       toast.success('Order Desain berhasil dibuat dan dikirim ke Studio');
       setIsOrderDesainOpen(false);
       setOrderNoOrder('');
+      setOrderTanggalOrder('');
       setOrderJenisOrder(['1']);
       setOrderTargetAcuan('');
       setOrderPrioritas('1');
@@ -1635,18 +1642,33 @@ export default function ParentProjectDetailPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-sm">
-            {/* Nomor Order */}
-            <div className="space-y-1.5">
-              <Label htmlFor="no-order" className="text-xs font-semibold text-neutral-700">
-                Nomor Order <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="no-order"
-                placeholder="Contoh: XXX/ORDER/MKT-YYY"
-                value={orderNoOrder}
-                onChange={(e) => setOrderNoOrder(e.target.value)}
-                className="text-sm font-mono border-neutral-200"
-              />
+            {/* Nomor Order & Tanggal Order Desain */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="no-order" className="text-xs font-semibold text-neutral-700">
+                  Nomor Order <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="no-order"
+                  placeholder="Contoh: XXX/ORDER/MKT-YYY"
+                  value={orderNoOrder}
+                  onChange={(e) => setOrderNoOrder(e.target.value)}
+                  className="text-sm font-mono border-neutral-200"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="tanggal-order-desain" className="text-xs font-semibold text-neutral-700">
+                  Tanggal Order Desain <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="tanggal-order-desain"
+                  type="date"
+                  value={orderTanggalOrder}
+                  onChange={(e) => setOrderTanggalOrder(e.target.value)}
+                  className="text-sm border-neutral-200"
+                />
+              </div>
             </div>
 
             {/* Jenis Order (Checkbox) */}
@@ -1812,7 +1834,7 @@ export default function ParentProjectDetailPage() {
             <Button
               className="bg-orange-600 hover:bg-orange-700 text-white"
               onClick={() => createOrderDesainMutation.mutate()}
-              disabled={createOrderDesainMutation.isPending || !orderNoOrder.trim() || orderJenisOrder.length === 0}
+              disabled={createOrderDesainMutation.isPending || !orderNoOrder.trim() || !orderTanggalOrder || orderJenisOrder.length === 0}
             >
               {createOrderDesainMutation.isPending ? 'Mengirim...' : 'Kirim Order ke Studio'}
             </Button>
