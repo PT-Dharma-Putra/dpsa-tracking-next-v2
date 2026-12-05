@@ -142,6 +142,7 @@ export default function OrderDesainDetailPage() {
   const [editModalProgres, setEditModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
   const [editTglMulai, setEditTglMulai] = React.useState('');
   const [editTglSelesai, setEditTglSelesai] = React.useState('');
+  const [editTglSubmit, setEditTglSubmit] = React.useState('');
   const [editFile, setEditFile] = React.useState<File | null>(null);
   const [editKeterangan, setEditKeterangan] = React.useState('');
 
@@ -320,6 +321,12 @@ export default function OrderDesainDetailPage() {
     setEditModalProgres(item);
     setEditTglMulai(item.tanggal_mulai ? item.tanggal_mulai.substring(0, 10) : '');
     setEditTglSelesai(item.tanggal_selesai ? item.tanggal_selesai.substring(0, 10) : '');
+    setEditTglSubmit(item.tanggal_submit ?? (
+      item.created_at
+        ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
+            .format(new Date(item.created_at))
+        : ''
+    ));
     setEditKeterangan(item.keterangan || '');
     setEditFile(null);
   };
@@ -328,9 +335,11 @@ export default function OrderDesainDetailPage() {
   const updateProgresMutation = useMutation({
     mutationFn: () => {
       if (!editModalProgres) throw new Error('Data progres tidak ditemukan');
+      if (!editTglSubmit) throw new Error('Tanggal submit wajib diisi');
       return orderDesainService.updateProgres(editModalProgres.id, {
         tanggal_mulai: editTglMulai || null,
         tanggal_selesai: editTglSelesai || null,
+        tanggal_submit: editTglSubmit,
         upload_file: editFile,
         keterangan: editKeterangan.trim() || null,
       });
@@ -341,6 +350,7 @@ export default function OrderDesainDetailPage() {
       setEditModalProgres(null);
       setEditTglMulai('');
       setEditTglSelesai('');
+      setEditTglSubmit('');
       setEditFile(null);
       setEditKeterangan('');
     },
@@ -1541,6 +1551,20 @@ export default function OrderDesainDetailPage() {
                   className="h-9 text-xs"
                 />
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-tgl-submit" className="text-xs font-semibold">
+                Tanggal Submit <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="edit-tgl-submit"
+                type="date"
+                required
+                value={editTglSubmit}
+                onChange={(e) => setEditTglSubmit(e.target.value)}
+                className="h-9 text-xs"
+              />
             </div>
 
             {/* File Hasil Desain */}
