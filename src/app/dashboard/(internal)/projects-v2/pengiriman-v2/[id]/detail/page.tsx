@@ -213,6 +213,14 @@ export default function PerencanaanDetailPage() {
   // Items Search State
   const [searchQuery, setSearchQuery] = React.useState('');
   const [showBelumTerkirim, setShowBelumTerkirim] = React.useState(false);
+  const [selectedDivisiIds, setSelectedDivisiIds] = React.useState<string[]>([]);
+  const [divisiPopoverOpen, setDivisiPopoverOpen] = React.useState(false);
+
+  const divisionFilteredItems = (items ?? []).filter(
+    (item) =>
+      selectedDivisiIds.length === 0 ||
+      selectedDivisiIds.includes(String(item.divisi_id))
+  );
 
   // QR Code per-item State
   const [isItemQrDialogOpen, setIsItemQrDialogOpen] = React.useState(false);
@@ -243,32 +251,34 @@ export default function PerencanaanDetailPage() {
     );
   };
 
-  const handleSelectAllLabelItems = (checked: boolean) => {
-    if (checked && items) {
-      const filteredItems = items.filter((item) => {
-        if (showBelumTerkirim) {
-          if (isItemCancelled(item)) return false;
-          const totalKeluar =
-            item.detail_pengiriman?.reduce(
-              (sum, d) => sum + Number(d.jumlah_keluar),
-              0
-            ) ?? 0;
-          if (totalKeluar >= item.jumlah) return false;
-        }
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
-        return (
-          item.item?.toLowerCase().includes(q) ||
-          (item.lantai ?? '').toLowerCase().includes(q) ||
-          (item.ruang ?? '').toLowerCase().includes(q) ||
-          (item.keterangan ?? '').toLowerCase().includes(q) ||
-          (item.material_utama ?? '').toLowerCase().includes(q)
-        );
-      });
-      setSelectedLabelItemIds(filteredItems.map((i) => i.id));
-    } else {
-      setSelectedLabelItemIds([]);
+  const filteredItems = divisionFilteredItems.filter((item) => {
+    if (showBelumTerkirim) {
+      if (isItemCancelled(item)) return false;
+      const totalKeluar =
+        item.detail_pengiriman?.reduce(
+          (sum, d) => sum + Number(d.jumlah_keluar),
+          0
+        ) ?? 0;
+      if (totalKeluar >= item.jumlah) return false;
     }
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      item.item?.toLowerCase().includes(q) ||
+      (item.lantai ?? '').toLowerCase().includes(q) ||
+      (item.ruang ?? '').toLowerCase().includes(q) ||
+      (item.keterangan ?? '').toLowerCase().includes(q) ||
+      (item.material_utama ?? '').toLowerCase().includes(q)
+    );
+  });
+
+  const handleSelectAllLabelItems = (checked: boolean) => {
+    setSelectedLabelItemIds(checked ? filteredItems.map((item) => item.id) : []);
+  };
+
+  const updateDivisionFilter = (ids: string[]) => {
+    setSelectedDivisiIds(ids);
+    setSelectedLabelItemIds([]);
   };
 
   const openMassLabelDialog = () => {
@@ -698,7 +708,7 @@ export default function PerencanaanDetailPage() {
   };
 
   const handleExportBelumTerkirim = () => {
-    const belumTerkirimItems = (items ?? []).filter((item) => {
+    const belumTerkirimItems = divisionFilteredItems.filter((item) => {
       if (isItemCancelled(item)) return false;
       const totalKeluar =
         item.detail_pengiriman?.reduce(
@@ -2812,7 +2822,7 @@ export default function PerencanaanDetailPage() {
 
       {/* Items Table Section */}
       <div className='space-y-4 pt-4 border-t'>
-        <div className='flex justify-between items-center gap-4'>
+        <div className='flex flex-wrap justify-between items-center gap-4'>
           <h2 className='text-lg font-bold flex items-center gap-2 text-neutral-800 shrink-0'>
             <ListChecks className='h-5 w-5 text-neutral-400' />
             Project Items List
@@ -2823,7 +2833,93 @@ export default function PerencanaanDetailPage() {
               {totalItems} Items
             </Badge>
           </h2>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Popover open={divisiPopoverOpen} onOpenChange={setDivisiPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  aria-label='Filter divisi'
+                  className='h-8 min-w-[150px] max-w-[240px] justify-between text-xs font-normal'
+                >
+                  <span className='truncate'>
+                    {selectedDivisiIds.length === 0
+                      ? 'Semua Divisi'
+                      : selectedDivisiIds.length === 1
+                        ? divisions?.find((division) => String(division.id) === selectedDivisiIds[0])?.nama || '1 Divisi'
+                        : `${selectedDivisiIds.length} Divisi`}
+                  </span>
+                  <ChevronsUpDown className='h-3.5 w-3.5 opacity-50' />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className='w-[240px] p-0' align='start'>
+                <Command>
+                  <CommandInput placeholder='Cari divisi...' className='h-8 text-xs' />
+                  <CommandList className='max-h-[220px] p-1'>
+                    <CommandEmpty>Tidak ada divisi ditemukan.</CommandEmpty>
+                    <CommandGroup>
+                      {divisions?.map((division) => {
+                        const id = String(division.id);
+                        const isSelected = selectedDivisiIds.includes(id);
+                        return (
+                          <CommandItem
+                            key={id}
+                            value={id}
+                            keywords={[division.nama, division.nama_panjang ?? '']}
+                            onSelect={() =>
+                              updateDivisionFilter(
+                                isSelected
+                                  ? selectedDivisiIds.filter((selectedId) => selectedId !== id)
+                                  : [...selectedDivisiIds, id]
+                              )
+                            }
+                            className='cursor-pointer text-xs'
+                          >
+                            <span
+                              aria-hidden='true'
+                              className={cn(
+                                'flex size-4 shrink-0 items-center justify-center rounded border',
+                                isSelected && 'border-primary bg-primary text-primary-foreground'
+                              )}
+                            >
+                              {isSelected && <Check className='size-3' />}
+                            </span>
+                            <span className='flex min-w-0 flex-col'>
+                              <span className='truncate'>{division.nama}</span>
+                              {division.nama_panjang && (
+                                <span className='truncate text-[10px] text-muted-foreground'>
+                                  {division.nama_panjang}
+                                </span>
+                              )}
+                              {isSelected && <span className='sr-only'>Dipilih</span>}
+                            </span>
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                  <div className='flex justify-between gap-2 border-t p-2'>
+                    <Button
+                      size='sm'
+                      variant='ghost'
+                      className='h-7 text-xs'
+                      onClick={() =>
+                        updateDivisionFilter(
+                          selectedDivisiIds.length > 0
+                            ? []
+                            : (divisions ?? []).map((division) => String(division.id))
+                        )
+                      }
+                    >
+                      {selectedDivisiIds.length > 0 ? 'Reset' : 'Pilih Semua'}
+                    </Button>
+                    <Button size='sm' className='h-7 text-xs' onClick={() => setDivisiPopoverOpen(false)}>
+                      Selesai
+                    </Button>
+                  </div>
+                </Command>
+              </PopoverContent>
+            </Popover>
             <Button
               variant={showBelumTerkirim ? 'default' : 'outline'}
               size='sm'
@@ -2936,33 +3032,8 @@ export default function PerencanaanDetailPage() {
                   <div className='flex items-center justify-center gap-2'>
                     <Checkbox
                       checked={
-                        items && items.length > 0
-                          ? items.filter((item) => {
-                              if (showBelumTerkirim) {
-                                if (isItemCancelled(item)) return false;
-                                const totalKeluar =
-                                  item.detail_pengiriman?.reduce(
-                                    (sum, d) => sum + Number(d.jumlah_keluar),
-                                    0
-                                  ) ?? 0;
-                                if (totalKeluar >= item.jumlah) return false;
-                              }
-                              if (!searchQuery.trim()) return true;
-                              const q = searchQuery.toLowerCase();
-                              return (
-                                item.item?.toLowerCase().includes(q) ||
-                                (item.lantai ?? '').toLowerCase().includes(q) ||
-                                (item.ruang ?? '').toLowerCase().includes(q) ||
-                                (item.keterangan ?? '')
-                                  .toLowerCase()
-                                  .includes(q) ||
-                                (item.material_utama ?? '')
-                                  .toLowerCase()
-                                  .includes(q)
-                              );
-                            }).length === selectedLabelItemIds.length &&
-                            selectedLabelItemIds.length > 0
-                          : false
+                        filteredItems.length > 0 &&
+                        filteredItems.every((item) => selectedLabelItemIds.includes(item.id))
                       }
                       onCheckedChange={handleSelectAllLabelItems}
                       className='bg-white'
@@ -2982,38 +3053,19 @@ export default function PerencanaanDetailPage() {
                     <Loader2 className='h-6 w-6 animate-spin mx-auto' />
                   </TableCell>
                 </TableRow>
-              ) : items?.length === 0 ? (
+              ) : filteredItems.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={12}
                     className='h-32 text-center text-muted-foreground'
                   >
-                    No items recorded for this project.
+                    {items?.length
+                      ? 'Tidak ada item yang sesuai dengan filter.'
+                      : 'No items recorded for this project.'}
                   </TableCell>
                 </TableRow>
               ) : (
-                [...(items ?? [])]
-                  .filter((item) => {
-                    if (showBelumTerkirim) {
-                      if (isItemCancelled(item)) return false;
-                      const totalKeluar =
-                        item.detail_pengiriman?.reduce(
-                          (sum, d) => sum + Number(d.jumlah_keluar),
-                          0
-                        ) ?? 0;
-                      if (totalKeluar >= item.jumlah) return false;
-                    }
-
-                    if (!searchQuery.trim()) return true;
-                    const q = searchQuery.toLowerCase();
-                    return (
-                      item.item?.toLowerCase().includes(q) ||
-                      (item.lantai ?? '').toLowerCase().includes(q) ||
-                      (item.ruang ?? '').toLowerCase().includes(q) ||
-                      (item.keterangan ?? '').toLowerCase().includes(q) ||
-                      (item.material_utama ?? '').toLowerCase().includes(q)
-                    );
-                  })
+                filteredItems
                   .sort((a, b) => {
                     const lantaiA = a.lantai ?? '';
                     const lantaiB = b.lantai ?? '';
