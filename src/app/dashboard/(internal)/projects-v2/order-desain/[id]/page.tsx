@@ -416,7 +416,7 @@ export default function OrderDesainDetailPage() {
     : isWaitingReview
     ? `Menunggu keputusan review (Revisi / ACC) pada ${latestProgres?.nama_tahap}`
     : undefined;
-  const isChargeEligible = order.is_charge_eligible || nextTahap >= 4;
+  const revisionCount = Math.max(0, maxTahap - 1);
   const parentProject = order.parent_project || order.parentProject;
   const client = parentProject?.client;
 
@@ -671,7 +671,7 @@ export default function OrderDesainDetailPage() {
       )}
 
       {/* Charge Desain Notification Banner (For Studio) */}
-      {isChargeEligible && (
+      {revisionCount >= 2 && (
         <Card className={cn(
           "border shadow-sm",
           order.status_charge === 'sudah_diberitahu'
@@ -691,7 +691,7 @@ export default function OrderDesainDetailPage() {
                 )}>
                   {order.status_charge === 'sudah_diberitahu'
                     ? 'Surat Pemberitahuan Charge Desain Telah Diunggah oleh Marketing'
-                    : 'Peringatan: Revisi Desain Telah Mencapai 3 Kali'}
+                    : `Peringatan: Revisi Desain Telah Mencapai ${revisionCount} Kali`}
                 </h4>
                 <p className={cn(
                   "text-xs mt-0.5",
@@ -699,7 +699,7 @@ export default function OrderDesainDetailPage() {
                 )}>
                   {order.status_charge === 'sudah_diberitahu'
                     ? `Marketing telah mengunggah surat charge desain pada ${order.tanggal_charge_desain ? format(new Date(order.tanggal_charge_desain), 'dd MMM yyyy HH:mm', { locale: localeId }) : '-'}. Studio dapat melanjutkan pengerjaan.`
-                    : 'Desain telah mencapai batas maksimal 3x revisi. Harap berkoordinasi dengan Marketing terkait surat charge desain ke klien.'}
+                    : 'Jika desain telah mencapai batas maksimal 3x revisi. Harap berkoordinasi dengan Marketing terkait surat charge desain ke klien.'}
                 </p>
               </div>
             </div>

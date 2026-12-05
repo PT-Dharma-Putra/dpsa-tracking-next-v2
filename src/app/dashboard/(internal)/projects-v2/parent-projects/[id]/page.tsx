@@ -690,11 +690,8 @@ export default function ParentProjectDetailPage() {
   const childProjects = parentProject.projects || [];
   const progresList = orderDesain?.progres || [];
   const maxTahap = progresList.length > 0 ? Math.max(...progresList.map((p) => p.tahap)) : 0;
-  const nextTahap = maxTahap + 1;
-  const isChargeEligible =
-    Boolean(orderDesain?.is_charge_eligible) ||
-    (orderDesain?.revisi_count || 0) >= 3 ||
-    nextTahap >= 4;
+  const revisionCount = Math.max(0, maxTahap - 1);
+  const canUploadCharge = revisionCount >= 3;
   const isChargeNotified = orderDesain?.status_charge === 'sudah_diberitahu';
 
   const sphUploadedCount = childProjects.filter((cp) => cp.sphs && cp.sphs.length > 0).length;
@@ -834,7 +831,7 @@ export default function ParentProjectDetailPage() {
       )}
 
       {/* Charge Desain Notification Banner (Appears when revisi >= 3) */}
-      {isChargeEligible && (
+      {revisionCount >= 2 && (
         <div
           className={cn(
             'rounded-xl border shadow-sm p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
@@ -861,7 +858,7 @@ export default function ParentProjectDetailPage() {
               >
                 {isChargeNotified
                   ? 'Surat Pemberitahuan Charge Desain Telah Diunggah'
-                  : 'Peringatan: Revisi Desain Telah Mencapai 3 Kali'}
+                  : `Peringatan: Revisi Desain Telah Mencapai ${revisionCount} Kali`}
               </h4>
               <p
                 className={cn(
@@ -871,7 +868,7 @@ export default function ParentProjectDetailPage() {
               >
                 {isChargeNotified
                   ? `Surat pemberitahuan charge desain telah diunggah pada ${orderDesain?.tanggal_charge_desain ? format(new Date(orderDesain.tanggal_charge_desain), 'dd MMM yyyy HH:mm', { locale: localeId }) : '-'}.`
-                  : 'Desain telah mencapai batas maksimal 3x revisi. Marketing dapat mengunggah file PDF surat pemberitahuan charge desain kepada klien.'}
+                  : 'Jika desain telah mencapai batas maksimal 3x revisi. Marketing dapat mengunggah file PDF surat pemberitahuan charge desain kepada klien.'}
               </p>
             </div>
           </div>
@@ -888,19 +885,21 @@ export default function ParentProjectDetailPage() {
                 Lihat PDF Charge
               </a>
             )}
-            <Button
-              size="sm"
-              onClick={() => setIsChargeDialogOpen(true)}
-              className={cn(
-                'h-8 text-xs font-semibold shadow-sm text-white',
-                isChargeNotified
-                  ? 'bg-purple-600 hover:bg-purple-700'
-                  : 'bg-amber-600 hover:bg-amber-700'
-              )}
-            >
-              <Upload className="h-3.5 w-3.5 mr-1.5" />
-              {isChargeNotified ? 'Unggah Ulang PDF Charge' : 'Upload Pemberitahuan Charge'}
-            </Button>
+            {canUploadCharge && (
+              <Button
+                size="sm"
+                onClick={() => setIsChargeDialogOpen(true)}
+                className={cn(
+                  'h-8 text-xs font-semibold shadow-sm text-white',
+                  isChargeNotified
+                    ? 'bg-purple-600 hover:bg-purple-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
+                )}
+              >
+                <Upload className="h-3.5 w-3.5 mr-1.5" />
+                {isChargeNotified ? 'Unggah Ulang PDF Charge' : 'Upload Pemberitahuan Charge'}
+              </Button>
+            )}
           </div>
         </div>
       )}
