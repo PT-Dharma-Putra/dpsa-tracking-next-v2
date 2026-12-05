@@ -91,6 +91,7 @@ export interface OrderDesainItem {
 }
 
 export interface OrderDesainProgresItem {
+  tanggal_submit?: string | null;
   id: number;
   order_desain_id: number;
   tahap: number;

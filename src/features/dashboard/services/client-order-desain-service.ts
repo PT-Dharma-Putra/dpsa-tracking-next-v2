@@ -1,6 +1,7 @@
 import { axiosInstance } from '@/lib/axios';
 
 export interface ExternalOrderDesainProgres {
+  tanggal_submit?: string | null;
   id: number;
   tahap: number;
   nama_tahap: string;

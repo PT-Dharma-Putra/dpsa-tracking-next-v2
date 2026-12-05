@@ -196,21 +196,23 @@ export default function ParentProjectDetailPage() {
   const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
   const [approvalCatatan, setApprovalCatatan] = React.useState('');
 
-  const approvalMinDate = approvalModalProgres?.created_at
-    ? format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd')
-    : undefined;
+  const approvalMinDate = approvalModalProgres?.tanggal_submit ?? (
+    approvalModalProgres?.created_at
+      ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
+          .format(new Date(approvalModalProgres.created_at))
+      : undefined
+  );
 
   const previewLamaReview = React.useMemo(() => {
     if (!approvalModalProgres) return 0;
-    if (!approvalTanggal || !approvalModalProgres.created_at) {
+    if (!approvalTanggal || !approvalMinDate) {
       return approvalModalProgres.lama_hari_review ?? 0;
     }
-    const startStr = format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd');
-    const startDate = new Date(`${startStr}T00:00:00`);
-    const endDate = new Date(`${approvalTanggal}T00:00:00`);
+    const startDate = new Date(`${approvalMinDate}T00:00:00Z`);
+    const endDate = new Date(`${approvalTanggal}T00:00:00Z`);
     const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
     return Math.max(0, diffDays);
-  }, [approvalModalProgres, approvalTanggal]);
+  }, [approvalModalProgres, approvalTanggal, approvalMinDate]);
 
   const handleOpenApprovalModal = (item: OrderDesainProgresItem) => {
     setApprovalModalProgres(item);
@@ -1198,7 +1200,11 @@ export default function ParentProjectDetailPage() {
 
                                 {/* Tanggal Submit */}
                                 <TableCell className="py-2.5 text-neutral-600 whitespace-nowrap">
-                                  {p.created_at ? (
+                                  {p.tanggal_submit ? (
+                                    <span className="font-medium text-neutral-700">
+                                      {format(new Date(`${p.tanggal_submit}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}
+                                    </span>
+                                  ) : p.created_at ? (
                                     <div className="space-y-0.5">
                                       <p className="font-medium text-neutral-700">
                                         {format(new Date(p.created_at), 'dd MMM yyyy', { locale: localeId })}
@@ -2525,7 +2531,9 @@ export default function ParentProjectDetailPage() {
               <div className="flex justify-between items-center">
                 <span className="text-neutral-500">Tanggal Submit:</span>
                 <span className="font-medium text-neutral-700">
-                  {approvalModalProgres?.created_at
+                  {approvalModalProgres?.tanggal_submit
+                    ? format(new Date(`${approvalModalProgres.tanggal_submit}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
+                    : approvalModalProgres?.created_at
                     ? format(new Date(approvalModalProgres.created_at), 'dd MMMM yyyy HH:mm', { locale: localeId }) + ' WIB'
                     : '-'}
                 </span>
@@ -2627,8 +2635,8 @@ export default function ParentProjectDetailPage() {
                 {approvalDecision === 'revisi'
                   ? 'Tanggal diterimanya catatan revisi dari klien/marketing.'
                   : 'Tanggal desain disetujui (ACC) oleh klien.'}
-                {approvalModalProgres?.created_at && (
-                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(approvalModalProgres.created_at), 'dd MMM yyyy', { locale: localeId })}).</>
+                {approvalMinDate && (
+                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(`${approvalMinDate}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}).</>
                 )}
               </p>
             </div>
@@ -2757,7 +2765,7 @@ export default function ParentProjectDetailPage() {
                 if (approvalMinDate && approvalTanggal < approvalMinDate) {
                   toast.error(
                     `${labelTanggal} tidak boleh lebih awal dari tanggal submit (${format(
-                      new Date(approvalModalProgres!.created_at),
+                      new Date(`${approvalMinDate}T00:00:00`),
                       'dd MMM yyyy',
                       { locale: localeId }
                     )})`
