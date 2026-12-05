@@ -92,6 +92,7 @@ export default function OrderDesainDetailPage() {
   const [isUploadProgresOpen, setIsUploadProgresOpen] = React.useState(false);
   const [progresTglMulai, setProgresTglMulai] = React.useState('');
   const [progresTglSelesai, setProgresTglSelesai] = React.useState('');
+  const [progresTglSubmit, setProgresTglSubmit] = React.useState('');
   const [progresFile, setProgresFile] = React.useState<File | null>(null);
   const [progresKeterangan, setProgresKeterangan] = React.useState('');
 
@@ -102,21 +103,23 @@ export default function OrderDesainDetailPage() {
   const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
   const [approvalCatatan, setApprovalCatatan] = React.useState('');
 
-  const approvalMinDate = approvalModalProgres?.created_at
-    ? format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd')
-    : undefined;
+  const approvalMinDate = approvalModalProgres?.tanggal_submit ?? (
+    approvalModalProgres?.created_at
+      ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
+          .format(new Date(approvalModalProgres.created_at))
+      : undefined
+  );
 
   const previewLamaReview = React.useMemo(() => {
     if (!approvalModalProgres) return 0;
-    if (!approvalTanggal || !approvalModalProgres.created_at) {
+    if (!approvalTanggal || !approvalMinDate) {
       return approvalModalProgres.lama_hari_review ?? 0;
     }
-    const startStr = format(new Date(approvalModalProgres.created_at), 'yyyy-MM-dd');
-    const startDate = new Date(`${startStr}T00:00:00`);
-    const endDate = new Date(`${approvalTanggal}T00:00:00`);
+    const startDate = new Date(`${approvalMinDate}T00:00:00Z`);
+    const endDate = new Date(`${approvalTanggal}T00:00:00Z`);
     const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
     return Math.max(0, diffDays);
-  }, [approvalModalProgres, approvalTanggal]);
+  }, [approvalModalProgres, approvalTanggal, approvalMinDate]);
 
   const handleOpenApprovalModal = (item: OrderDesainProgresItem) => {
     setApprovalModalProgres(item);
@@ -139,6 +142,7 @@ export default function OrderDesainDetailPage() {
   const [editModalProgres, setEditModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
   const [editTglMulai, setEditTglMulai] = React.useState('');
   const [editTglSelesai, setEditTglSelesai] = React.useState('');
+  const [editTglSubmit, setEditTglSubmit] = React.useState('');
   const [editFile, setEditFile] = React.useState<File | null>(null);
   const [editKeterangan, setEditKeterangan] = React.useState('');
 
@@ -228,12 +232,16 @@ export default function OrderDesainDetailPage() {
       if (!progresTglSelesai) {
         throw new Error('Tanggal selesai pengerjaan wajib diisi');
       }
+      if (!progresTglSubmit) {
+        throw new Error('Tanggal submit wajib diisi');
+      }
       if (!progresFile) {
         throw new Error('File hasil desain wajib diunggah');
       }
       return orderDesainService.uploadProgres(orderId, {
         tanggal_mulai: progresTglMulai,
         tanggal_selesai: progresTglSelesai,
+        tanggal_submit: progresTglSubmit,
         upload_file: progresFile,
         keterangan: progresKeterangan.trim() || null,
       });
@@ -244,6 +252,7 @@ export default function OrderDesainDetailPage() {
       setIsUploadProgresOpen(false);
       setProgresTglMulai('');
       setProgresTglSelesai('');
+      setProgresTglSubmit('');
       setProgresFile(null);
       setProgresKeterangan('');
     },
@@ -312,6 +321,12 @@ export default function OrderDesainDetailPage() {
     setEditModalProgres(item);
     setEditTglMulai(item.tanggal_mulai ? item.tanggal_mulai.substring(0, 10) : '');
     setEditTglSelesai(item.tanggal_selesai ? item.tanggal_selesai.substring(0, 10) : '');
+    setEditTglSubmit(item.tanggal_submit ?? (
+      item.created_at
+        ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
+            .format(new Date(item.created_at))
+        : ''
+    ));
     setEditKeterangan(item.keterangan || '');
     setEditFile(null);
   };
@@ -320,9 +335,11 @@ export default function OrderDesainDetailPage() {
   const updateProgresMutation = useMutation({
     mutationFn: () => {
       if (!editModalProgres) throw new Error('Data progres tidak ditemukan');
+      if (!editTglSubmit) throw new Error('Tanggal submit wajib diisi');
       return orderDesainService.updateProgres(editModalProgres.id, {
         tanggal_mulai: editTglMulai || null,
         tanggal_selesai: editTglSelesai || null,
+        tanggal_submit: editTglSubmit,
         upload_file: editFile,
         keterangan: editKeterangan.trim() || null,
       });
@@ -333,6 +350,7 @@ export default function OrderDesainDetailPage() {
       setEditModalProgres(null);
       setEditTglMulai('');
       setEditTglSelesai('');
+      setEditTglSubmit('');
       setEditFile(null);
       setEditKeterangan('');
     },
@@ -378,9 +396,23 @@ export default function OrderDesainDetailPage() {
       latestProgres.status_approval !== 'revisi' &&
       latestProgres.status_approval !== 'acc'
   );
-  const isTambahDataDisabled = isAlreadyAcc || isWaitingReview;
+  const isAcceptanceComplete = Boolean(
+    order.status === 'Diproses' &&
+      order.penerima_id &&
+      order.tanggal_diterima &&
+      order.target_selesai &&
+      Array.isArray(order.pic_desainer) &&
+      order.pic_desainer.length > 0
+  );
+  const canCompleteAcceptance = !isAcceptanceComplete && !isAlreadyAcc &&
+    (order.status === 'Pending' || order.status === 'Diproses');
+  const isTambahDataDisabled = !isAcceptanceComplete || isAlreadyAcc || isWaitingReview;
   const tambahDataDisabledReason = isAlreadyAcc
     ? 'Desain sudah di-ACC, tidak dapat menambah data progres baru'
+    : order.status === 'Ditolak'
+    ? 'Order desain sudah ditolak'
+    : !isAcceptanceComplete
+    ? 'Terima dan tugaskan order desain terlebih dahulu'
     : isWaitingReview
     ? `Menunggu keputusan review (Revisi / ACC) pada ${latestProgres?.nama_tahap}`
     : undefined;
@@ -550,8 +582,7 @@ export default function OrderDesainDetailPage() {
             </Badge>
           )}
 
-          {/* Action: Terima Order (if Pending) */}
-          {order.status === 'Pending' && !order.penerima_id && (
+          {canCompleteAcceptance && (
             <Button
               size="sm"
               onClick={handleOpenTerimaModal}
@@ -708,7 +739,12 @@ export default function OrderDesainDetailPage() {
             <span title={tambahDataDisabledReason}>
               <Button
                 size="sm"
-                onClick={() => setIsUploadProgresOpen(true)}
+                onClick={() => {
+                  setProgresTglSubmit(
+                    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(new Date())
+                  );
+                  setIsUploadProgresOpen(true);
+                }}
                 disabled={isTambahDataDisabled}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -790,7 +826,11 @@ export default function OrderDesainDetailPage() {
 
                       {/* Tanggal Submit */}
                       <TableCell className="text-slate-600 whitespace-nowrap">
-                        {item.created_at ? (
+                        {item.tanggal_submit ? (
+                          <span className="font-medium text-slate-700">
+                            {format(new Date(`${item.tanggal_submit}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}
+                          </span>
+                        ) : item.created_at ? (
                           <div className="space-y-0.5">
                             <p className="font-medium text-slate-700">
                               {format(new Date(item.created_at), 'dd MMM yyyy', { locale: localeId })}
@@ -1030,6 +1070,20 @@ export default function OrderDesainDetailPage() {
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="modal-tgl-submit" className="text-xs font-semibold text-slate-700">
+                Tanggal Submit <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="modal-tgl-submit"
+                type="date"
+                required
+                value={progresTglSubmit}
+                onChange={(e) => setProgresTglSubmit(e.target.value)}
+                className="text-sm"
+              />
+            </div>
+
             {/* Upload File Hasil Desain */}
             <div className="space-y-1.5">
               <Label htmlFor="modal-file-hasil" className="text-xs font-semibold text-slate-700">
@@ -1083,6 +1137,10 @@ export default function OrderDesainDetailPage() {
                   toast.error('Tanggal selesai pengerjaan wajib diisi');
                   return;
                 }
+                if (!progresTglSubmit) {
+                  toast.error('Tanggal submit wajib diisi');
+                  return;
+                }
                 if (!progresFile) {
                   toast.error('File hasil desain wajib diunggah');
                   return;
@@ -1131,7 +1189,9 @@ export default function OrderDesainDetailPage() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Tanggal Submit:</span>
                 <span className="font-medium text-slate-700">
-                  {approvalModalProgres?.created_at
+                  {approvalModalProgres?.tanggal_submit
+                    ? format(new Date(`${approvalModalProgres.tanggal_submit}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
+                    : approvalModalProgres?.created_at
                     ? format(new Date(approvalModalProgres.created_at), 'dd MMMM yyyy HH:mm', { locale: localeId }) + ' WIB'
                     : '-'}
                 </span>
@@ -1233,8 +1293,8 @@ export default function OrderDesainDetailPage() {
                 {approvalDecision === 'revisi'
                   ? 'Tanggal diterimanya catatan revisi dari klien/marketing.'
                   : 'Tanggal desain disetujui (ACC) oleh klien.'}
-                {approvalModalProgres?.created_at && (
-                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(approvalModalProgres.created_at), 'dd MMM yyyy', { locale: localeId })}).</>
+                {approvalMinDate && (
+                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(`${approvalMinDate}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}).</>
                 )}
               </p>
             </div>
@@ -1363,7 +1423,7 @@ export default function OrderDesainDetailPage() {
                 if (approvalMinDate && approvalTanggal < approvalMinDate) {
                   toast.error(
                     `${labelTanggal} tidak boleh lebih awal dari tanggal submit (${format(
-                      new Date(approvalModalProgres!.created_at),
+                      new Date(`${approvalMinDate}T00:00:00`),
                       'dd MMM yyyy',
                       { locale: localeId }
                     )})`
@@ -1491,6 +1551,20 @@ export default function OrderDesainDetailPage() {
                   className="h-9 text-xs"
                 />
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-tgl-submit" className="text-xs font-semibold">
+                Tanggal Submit <span className="text-rose-500">*</span>
+              </Label>
+              <Input
+                id="edit-tgl-submit"
+                type="date"
+                required
+                value={editTglSubmit}
+                onChange={(e) => setEditTglSubmit(e.target.value)}
+                className="h-9 text-xs"
+              />
             </div>
 
             {/* File Hasil Desain */}

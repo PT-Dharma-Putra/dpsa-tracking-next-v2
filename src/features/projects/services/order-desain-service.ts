@@ -156,6 +156,7 @@ export const orderDesainService = {
   uploadProgres: async (
     id: number,
     payload: {
+      tanggal_submit: string;
       tanggal_mulai?: string | null;
       tanggal_selesai?: string | null;
       upload_file?: File | null;
@@ -167,6 +168,8 @@ export const orderDesainService = {
     if (payload.tanggal_selesai) formData.append('tanggal_selesai', payload.tanggal_selesai);
     if (payload.keterangan) formData.append('keterangan', payload.keterangan);
     if (payload.upload_file) formData.append('upload_file', payload.upload_file);
+
+    formData.append('tanggal_submit', payload.tanggal_submit);
 
     const { data } = await apiClient.post(
       `/order-desain/${id}/progres`,
@@ -183,6 +186,7 @@ export const orderDesainService = {
   updateProgres: async (
     progresId: number,
     payload: {
+      tanggal_submit?: string;
       tanggal_mulai?: string | null;
       tanggal_selesai?: string | null;
       upload_file?: File | null;
@@ -194,6 +198,8 @@ export const orderDesainService = {
     if (payload.tanggal_selesai !== undefined) formData.append('tanggal_selesai', payload.tanggal_selesai || '');
     if (payload.keterangan !== undefined) formData.append('keterangan', payload.keterangan || '');
     if (payload.upload_file) formData.append('upload_file', payload.upload_file);
+
+    if (payload.tanggal_submit !== undefined) formData.append('tanggal_submit', payload.tanggal_submit);
 
     const { data } = await apiClient.post(
       `/order-desain-progres/${progresId}/update`,

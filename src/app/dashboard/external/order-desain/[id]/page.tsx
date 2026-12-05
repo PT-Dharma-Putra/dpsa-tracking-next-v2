@@ -306,7 +306,11 @@ export default function ExternalOrderDesainDetailPage() {
 
                       {/* Tanggal Submit */}
                       <TableCell className="text-neutral-600 whitespace-nowrap">
-                        {item.created_at ? (
+                        {item.tanggal_submit ? (
+                          <span className="font-medium text-neutral-700">
+                            {format(new Date(`${item.tanggal_submit}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}
+                          </span>
+                        ) : item.created_at ? (
                           <div className="space-y-0.5">
                             <p className="font-medium text-neutral-700">
                               {format(new Date(item.created_at), 'dd MMM yyyy', {

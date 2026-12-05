@@ -626,7 +626,11 @@ function ParentOrderDesainHistorySection({ orderDesain }: { orderDesain: any }) 
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-neutral-600 whitespace-nowrap">
-                                                {p.created_at ? (
+                                                {p.tanggal_submit ? (
+                                                    <span className="font-medium text-neutral-700">
+                                                      {format(new Date(`${p.tanggal_submit}T00:00:00`), 'dd MMM yyyy', { locale: idLocale })}
+                                                    </span>
+                                                  ) : p.created_at ? (
                                                     <div className="space-y-0.5">
                                                         <p className="font-medium text-neutral-700">
                                                             {format(new Date(p.created_at), 'dd MMM yyyy', { locale: idLocale })}
