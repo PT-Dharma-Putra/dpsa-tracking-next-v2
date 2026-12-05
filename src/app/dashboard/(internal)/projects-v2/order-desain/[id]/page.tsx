@@ -386,9 +386,23 @@ export default function OrderDesainDetailPage() {
       latestProgres.status_approval !== 'revisi' &&
       latestProgres.status_approval !== 'acc'
   );
-  const isTambahDataDisabled = isAlreadyAcc || isWaitingReview;
+  const isAcceptanceComplete = Boolean(
+    order.status === 'Diproses' &&
+      order.penerima_id &&
+      order.tanggal_diterima &&
+      order.target_selesai &&
+      Array.isArray(order.pic_desainer) &&
+      order.pic_desainer.length > 0
+  );
+  const canCompleteAcceptance = !isAcceptanceComplete && !isAlreadyAcc &&
+    (order.status === 'Pending' || order.status === 'Diproses');
+  const isTambahDataDisabled = !isAcceptanceComplete || isAlreadyAcc || isWaitingReview;
   const tambahDataDisabledReason = isAlreadyAcc
     ? 'Desain sudah di-ACC, tidak dapat menambah data progres baru'
+    : order.status === 'Ditolak'
+    ? 'Order desain sudah ditolak'
+    : !isAcceptanceComplete
+    ? 'Terima dan tugaskan order desain terlebih dahulu'
     : isWaitingReview
     ? `Menunggu keputusan review (Revisi / ACC) pada ${latestProgres?.nama_tahap}`
     : undefined;
@@ -558,8 +572,7 @@ export default function OrderDesainDetailPage() {
             </Badge>
           )}
 
-          {/* Action: Terima Order (if Pending) */}
-          {order.status === 'Pending' && !order.penerima_id && (
+          {canCompleteAcceptance && (
             <Button
               size="sm"
               onClick={handleOpenTerimaModal}
