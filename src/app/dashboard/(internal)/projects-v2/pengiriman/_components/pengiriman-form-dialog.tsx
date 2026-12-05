@@ -350,7 +350,6 @@ export function PengirimanFormDialog({ open, onOpenChange, pengiriman }: Pengiri
         tanggal: format(values.tanggal, "yyyy-MM-dd"),
         client_id: parseInt(values.client_id),
         surat_jalan: null,
-        setrim: null,
         tanggal_mulai_setting: values.tanggal_mulai_setting ? format(values.tanggal_mulai_setting, "yyyy-MM-dd") : null,
         tanggal_selesai_setting: values.tanggal_selesai_setting ? format(values.tanggal_selesai_setting, "yyyy-MM-dd") : null,
         koor_setting: values.koor_setting || null,
@@ -367,6 +366,7 @@ export function PengirimanFormDialog({ open, onOpenChange, pengiriman }: Pengiri
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["pengiriman-list"] })
+      queryClient.invalidateQueries({ queryKey: ["pengiriman"] })
       toast.success(isEdit ? "Pengiriman berhasil diubah" : "Pengiriman berhasil disimpan")
       onOpenChange(false)
     },

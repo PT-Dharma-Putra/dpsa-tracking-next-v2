@@ -427,6 +427,7 @@ export default function PurchasingDetailPage() {
     mutationFn: ({ id, file }: { id: number; file: File }) =>
       PengirimanService.updateSetrim(id, file),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pengiriman'] });
       queryClient.invalidateQueries({
         queryKey: ['pengiriman-per-spk', spkId],
       });

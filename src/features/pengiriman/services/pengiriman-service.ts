@@ -122,7 +122,17 @@ export const PengirimanService = {
     spk_id?: number | string;
     project_id?: number | string;
     per_page?: number;
-  }): Promise<{ data: Pengiriman[]; current_page: number; last_page: number; total: number }> => {
+    setrim_status?: 'all' | 'missing';
+    month?: number;
+    year?: number;
+  }): Promise<{
+    data: Pengiriman[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    missing_setrim_count?: number;
+    available_years?: number[];
+  }> => {
     const response = await apiClient.get("/pengiriman", { params });
     // Laravel paginated response returns { data, current_page, last_page, total }
     return response.data;
