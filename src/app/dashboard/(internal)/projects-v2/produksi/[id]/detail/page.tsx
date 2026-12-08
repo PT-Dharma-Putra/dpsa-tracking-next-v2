@@ -225,61 +225,12 @@ export default function ProduksiDetailPage() {
     setIsQcViewOpen(true);
   };
 
-  // Barang Jadi Masuk State
+  // Barang Jadi Masuk View State (View Only)
   const [isBjDialogOpen, setIsBjDialogOpen] = React.useState(false);
   const [bjItem, setBjItem] = React.useState<ProjectItemV2 | null>(null);
-  const [bjTanggal, setBjTanggal] = React.useState<string>(
-    format(new Date(), 'yyyy-MM-dd')
-  );
-  const [bjJumlah, setBjJumlah] = React.useState<number>(0);
-  const [bjFile, setBjFile] = React.useState<File | null>(null);
-
-  const updateBjMutation = useMutation({
-    mutationFn: (payload: {
-      tanggal: string;
-      jumlah: number;
-      file?: File | null;
-    }) => projectV2Service.updateBarangJadiMasuk(bjItem!.id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['project-v2-items', projectId],
-      });
-      queryClient.invalidateQueries({ queryKey: ['projects-v2', projectId] });
-      toast.success('Barang Masuk recorded');
-      setIsBjDialogOpen(false);
-      setBjJumlah(0);
-      setBjFile(null);
-    },
-    onError: () => {
-      toast.error('Failed to record Barang Masuk');
-    },
-  });
-
-  const handleBjUpdate = () => {
-    if (!bjItem) return;
-
-    const currentTotal =
-      bjItem.barang_jadi_masuk?.reduce((sum, bj) => sum + Number(bj.jumlah), 0) || 0;
-    if (currentTotal + bjJumlah > bjItem.jumlah) {
-      toast.error(
-        `Total barang (${
-          currentTotal + bjJumlah
-        }) tidak boleh melebihi jumlah order (${bjItem.jumlah})`
-      );
-      return;
-    }
-
-    updateBjMutation.mutate({
-      tanggal: bjTanggal,
-      jumlah: bjJumlah,
-      file: bjFile,
-    });
-  };
 
   const openBjDialog = (item: ProjectItemV2) => {
     setBjItem(item);
-    setBjJumlah(0);
-    setBjFile(null);
     setIsBjDialogOpen(true);
   };
 
@@ -2841,26 +2792,24 @@ export default function ProduksiDetailPage() {
                         <span className='text-[10px] text-muted-foreground italic text-center block w-full'>
                           -
                         </span>
-                      ) : (
+                      ) : item.barang_jadi_masuk &&
+                        item.barang_jadi_masuk.length > 0 ? (
                         <div
                           className='cursor-pointer p-1 rounded transition-colors flex flex-col gap-0.5'
                           onClick={() => openBjDialog(item)}
                         >
-                          {item.barang_jadi_masuk &&
-                          item.barang_jadi_masuk.length > 0 ? (
-                            <Badge className='bg-blue-600 text-white border-none font-bold text-[10px] h-5 px-1.5 shadow-sm w-fit'>
-                              {item.barang_jadi_masuk.reduce(
-                                (sum, bj) => sum + Number(bj.jumlah),
-                                0
-                              )}{' '}
-                              / {item.jumlah}
-                            </Badge>
-                          ) : (
-                            <span className='inline-flex items-center justify-center rounded border border-neutral-300 bg-white text-[10px] font-semibold text-neutral-600 hover:text-blue-600 hover:border-blue-300 hover:bg-neutral-50 px-2 py-0.5 h-5 shadow-xs transition-colors w-fit'>
-                              Record
-                            </span>
-                          )}
+                          <Badge className='bg-blue-600 text-white border-none font-bold text-[10px] h-5 px-1.5 shadow-sm w-fit'>
+                            {item.barang_jadi_masuk.reduce(
+                              (sum, bj) => sum + Number(bj.jumlah),
+                              0
+                            )}{' '}
+                            / {item.jumlah}
+                          </Badge>
                         </div>
+                      ) : (
+                        <span className='text-[10px] text-muted-foreground italic'>
+                          -
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -3834,25 +3783,25 @@ export default function ProduksiDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Barang Jadi Masuk Dialog */}
+      {/* Barang Jadi Masuk Dialog (View Only) */}
       <AlertDialog open={isBjDialogOpen} onOpenChange={setIsBjDialogOpen}>
         <AlertDialogContent className='max-w-md'>
           <AlertDialogHeader>
             <AlertDialogTitle className='flex items-center gap-2'>
               <ListChecks className='h-5 w-5 text-blue-500' />
-              Record Barang Masuk Lengkap
+              Riwayat Barang Jadi Masuk
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Catat barang yang sudah masuk lengkap untuk item:{' '}
+              Riwayat barang yang sudah masuk untuk item:{' '}
               <strong>{bjItem?.item}</strong>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className='grid gap-4 py-4'>
             {bjItem?.barang_jadi_masuk &&
               bjItem.barang_jadi_masuk.length > 0 && (
-                <div className='bg-neutral-50 rounded-lg p-3 border border-neutral-100 mb-2'>
+                <div className='bg-neutral-50 rounded-lg p-3 border border-neutral-100'>
                   <Label className='text-[10px] uppercase text-neutral-500 font-bold mb-2 block'>
-                    Riwayat Masuk Sebelumnya
+                    Riwayat Masuk
                   </Label>
                   <div className='space-y-2'>
                     {bjItem.barang_jadi_masuk.map((record, i) => (
@@ -3898,77 +3847,11 @@ export default function ProduksiDetailPage() {
                   </div>
                 </div>
               )}
-            <div className='space-y-2'>
-              <Label>Tanggal Masuk</Label>
-              <Input
-                type='date'
-                value={bjTanggal}
-                onChange={(e) => setBjTanggal(e.target.value)}
-                className='text-xs'
-              />
-            </div>
-            <div className='space-y-2'>
-              <Label>Jumlah Barang Baru</Label>
-              <div className='flex items-center gap-4'>
-                <Input
-                  type='number'
-                  value={bjJumlah === 0 ? '' : bjJumlah}
-                  onChange={(e) => setBjJumlah(parseInt(e.target.value) || 0)}
-                  className='font-bold'
-                  max={
-                    bjItem
-                      ? bjItem.jumlah -
-                        (bjItem.barang_jadi_masuk?.reduce(
-                          (sum, bj) => sum + Number(bj.jumlah),
-                          0
-                        ) || 0)
-                      : undefined
-                  }
-                />
-                <span className='text-sm text-muted-foreground whitespace-nowrap'>
-                  Sisa:{' '}
-                  {(bjItem?.jumlah || 0) -
-                    (bjItem?.barang_jadi_masuk?.reduce(
-                      (sum, bj) => sum + Number(bj.jumlah),
-                      0
-                    ) || 0)}
-                </span>
-              </div>
-            </div>
-            <div className='space-y-2'>
-              <Label>File Setrim Barang Jadi</Label>
-              <Input
-                type='file'
-                onChange={(e) => setBjFile(e.target.files?.[0] || null)}
-                className='text-xs'
-              />
-            </div>
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setIsBjDialogOpen(false)}>
-              Cancel
+              Tutup
             </AlertDialogCancel>
-            <Button
-              className='bg-blue-600 hover:bg-blue-700 text-white'
-              onClick={handleBjUpdate}
-              disabled={
-                updateBjMutation.isPending ||
-                bjJumlah < 1 ||
-                bjJumlah >
-                  (bjItem?.jumlah || 0) -
-                    (bjItem?.barang_jadi_masuk?.reduce(
-                      (sum, bj) => sum + Number(bj.jumlah),
-                      0
-                    ) || 0)
-              }
-            >
-              {updateBjMutation.isPending ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-              ) : (
-                <CheckCircle2 className='mr-2 h-4 w-4' />
-              )}
-              Record Barang
-            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
