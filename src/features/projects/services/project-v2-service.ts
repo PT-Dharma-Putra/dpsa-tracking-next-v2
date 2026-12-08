@@ -1660,6 +1660,7 @@ export interface BarangJadiMasuk {
   file_setrim: string | null;
   is_direct_delivery?: boolean;
   keterangan?: string | null;
+  created_by?: number | null;
   created_at: string;
   updated_at: string;
 }
