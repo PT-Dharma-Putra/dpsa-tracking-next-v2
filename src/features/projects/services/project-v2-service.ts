@@ -242,6 +242,8 @@ export interface ProjectV2Response {
   last_page: number;
   total: number;
   per_page: number;
+  from?: number | null;
+  to?: number | null;
 }
 
 export interface ProjectV2Stats {
@@ -302,6 +304,7 @@ export interface ProjectV2Stats {
 
 interface GetProjectsV2Params {
   page?: number;
+  per_page?: number;
   search?: string;
   client_id?: string;
   marketing_id?: string;
@@ -334,7 +337,10 @@ export const projectV2Service = {
   },
 
   getProjectStats: async (
-    params?: Omit<GetProjectsV2Params, 'page' | 'sort_by' | 'sort_order'>
+    params?: Omit<
+      GetProjectsV2Params,
+      'page' | 'per_page' | 'sort_by' | 'sort_order'
+    >
   ) => {
     const { data } = await apiClient.get<ProjectV2Stats>(
       '/projects-v2/summary-stats',
