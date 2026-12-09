@@ -41,6 +41,8 @@ import {
   FileSpreadsheet,
   MapPin,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { format, differenceInDays, startOfDay } from 'date-fns';
 import * as XLSX from 'xlsx-js-style';
@@ -175,6 +177,13 @@ export function ProjectsV2Table({
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [page, setPage] = React.useState(() => Number(searchParams.get('page')) || 1);
+  const parsePerPage = (val: string | null) => {
+    const parsed = Number(val);
+    return parsed === 10 || parsed === 50 || parsed === 100 ? parsed : 10;
+  };
+  const [perPage, setPerPage] = React.useState(() =>
+    parsePerPage(searchParams.get('per_page'))
+  );
 
   React.useEffect(() => {
     const urlPage = Number(searchParams.get('page')) || 1;
@@ -191,6 +200,19 @@ export function ProjectsV2Table({
     } else {
       params.delete('page');
     }
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const handlePerPageChange = (newPerPage: number) => {
+    setPerPage(newPerPage);
+    setPage(1);
+    const params = new URLSearchParams(searchParams.toString());
+    if (newPerPage !== 10) {
+      params.set('per_page', newPerPage.toString());
+    } else {
+      params.delete('per_page');
+    }
+    params.delete('page');
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
@@ -261,6 +283,7 @@ export function ProjectsV2Table({
 
   React.useEffect(() => {
     const urlPage = Number(searchParams.get('page')) || 1;
+    const urlPerPage = parsePerPage(searchParams.get('per_page'));
     const urlSortBy = searchParams.get('sort_by') || 'created_at';
     const urlSortOrder = (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc';
     const urlSearch = searchParams.get('search') || '';
@@ -284,6 +307,7 @@ export function ProjectsV2Table({
         | 'tanpa_bast') || null;
 
     setPage(urlPage);
+    setPerPage(urlPerPage);
     setSortBy(urlSortBy);
     setSortOrder(urlSortOrder);
     setSearch(urlSearch);
@@ -725,6 +749,7 @@ export function ProjectsV2Table({
     queryKey: [
       'projects-v2',
       page,
+      perPage,
       search,
       clientId,
       marketingId,
@@ -750,6 +775,7 @@ export function ProjectsV2Table({
     queryFn: () =>
       projectV2Service.getProjects({
         page,
+        per_page: perPage,
         search,
         client_id: clientId !== 'all' ? clientId : undefined,
         marketing_id: marketingId !== 'all' ? marketingId : undefined,
@@ -5228,7 +5254,10 @@ export function ProjectsV2Table({
                             'w-[50px] min-w-[50px] max-w-[50px] sticky left-0 bg-white group-hover:bg-muted/50 z-10'
                         )}
                       >
-                        {(page - 1) * 10 + index + 1}
+                        {((data?.current_page ?? page) - 1) *
+                          (data?.per_page ?? perPage) +
+                          index +
+                          1}
                       </TableCell>
                       {showAllDashboard ? (
                         <TableCell className='text-left w-[90px] min-w-[90px] max-w-[90px] sticky left-[50px] bg-white group-hover:bg-muted/50 z-10'>
@@ -7361,27 +7390,69 @@ export function ProjectsV2Table({
           </div>
 
           {/* Pagination Controls */}
-          {data && data.last_page > 1 && (
-            <div className='flex items-center justify-end space-x-2 py-4'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => handlePageChange(Math.max(1, page - 1))}
-                disabled={page === 1}
-              >
-                Previous
-              </Button>
-              <div className='text-sm text-muted-foreground'>
-                Page {page} of {data.last_page}
+          {data && data.total > 0 && (
+            <div className='flex flex-col sm:flex-row items-center justify-between gap-3 py-4 text-xs text-neutral-500'>
+              <p>
+                Menampilkan{' '}
+                <span className='font-semibold text-neutral-800'>
+                  {data.from || 0}
+                </span>{' '}
+                -{' '}
+                <span className='font-semibold text-neutral-800'>
+                  {data.to || 0}
+                </span>{' '}
+                dari{' '}
+                <span className='font-semibold text-neutral-800'>
+                  {data.total}
+                </span>{' '}
+                data
+              </p>
+              <div className='flex flex-wrap items-center gap-3'>
+                <div className='flex items-center gap-1.5'>
+                  <span className='text-neutral-500'>Baris:</span>
+                  <Select
+                    value={perPage.toString()}
+                    onValueChange={(val) => handlePerPageChange(Number(val))}
+                  >
+                    <SelectTrigger className='h-7 w-[70px] text-xs bg-white border-neutral-200'>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='10'>10</SelectItem>
+                      <SelectItem value='50'>50</SelectItem>
+                      <SelectItem value='100'>100</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className='flex items-center gap-1'>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() => handlePageChange(Math.max(1, page - 1))}
+                    disabled={page <= 1 || isLoading}
+                    className='h-7 px-2 text-xs bg-white border-neutral-200'
+                  >
+                    <ChevronLeft className='h-3.5 w-3.5 mr-1' />
+                    Sebelumnya
+                  </Button>
+                  <span className='px-2 text-xs font-medium text-neutral-700'>
+                    Hal. {data.current_page} / {data.last_page}
+                  </span>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      handlePageChange(Math.min(data.last_page, page + 1))
+                    }
+                    disabled={page >= data.last_page || isLoading}
+                    className='h-7 px-2 text-xs bg-white border-neutral-200'
+                  >
+                    Berikutnya
+                    <ChevronRight className='h-3.5 w-3.5 ml-1' />
+                  </Button>
+                </div>
               </div>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => handlePageChange(Math.min(data.last_page, page + 1))}
-                disabled={page === data.last_page}
-              >
-                Next
-              </Button>
             </div>
           )}
 
