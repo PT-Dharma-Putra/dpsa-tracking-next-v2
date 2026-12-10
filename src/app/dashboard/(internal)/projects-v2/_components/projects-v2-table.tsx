@@ -6597,30 +6597,62 @@ export function ProjectsV2Table({
                         !showPengirimanV2 &&
                         !showQC && (
                           <TableCell>
-                            <div className='flex items-center gap-2'>
-                              <span>{project.need_design ? 'Ya' : 'Tidak'}</span>
-                              {project.need_design === 1 && project.designs?.[0]?.final_file_path && (
-                                <Button
-                                  variant='ghost'
-                                  size='icon'
-                                  className='h-5 w-5 text-blue-600'
-                                  asChild
-                                >
-                                  <a
-                                    href={`${(
-                                      process.env.NEXT_PUBLIC_API_URL ||
-                                      'http://localhost:8000'
-                                    ).replace('/api', '')}/storage/${
-                                      project.designs[0].final_file_path
-                                    }`}
-                                    target='_blank'
-                                    rel='noopener noreferrer'
-                                  >
-                                    <Eye className='h-3 w-3' />
-                                  </a>
-                                </Button>
-                              )}
-                            </div>
+                            {(() => {
+                              const isNeedDesign = Boolean(
+                                project.need_design ||
+                                  project.parent_project?.pakai_desain
+                              );
+
+                              const accProgresList =
+                                project.parent_project?.order_desain?.progres?.filter(
+                                  (p) =>
+                                    p.status_approval === 'acc' &&
+                                    (p.file_acc_url || p.file_acc)
+                                ) || [];
+                              const latestAccProgres =
+                                accProgresList.length > 0
+                                  ? [...accProgresList].sort(
+                                      (a, b) => (b.tahap || 0) - (a.tahap || 0)
+                                    )[0]
+                                  : null;
+
+                              const storageBaseUrl = (
+                                process.env.NEXT_PUBLIC_API_URL ||
+                                'http://localhost:8000'
+                              ).replace('/api', '');
+
+                              const accFileUrl =
+                                latestAccProgres?.file_acc_url ||
+                                (latestAccProgres?.file_acc
+                                  ? `${storageBaseUrl}/storage/${latestAccProgres.file_acc}`
+                                  : null) ||
+                                (project.designs?.[0]?.final_file_path
+                                  ? `${storageBaseUrl}/storage/${project.designs[0].final_file_path}`
+                                  : null);
+
+                              return (
+                                <div className='flex items-center gap-2'>
+                                  <span>{isNeedDesign ? 'Ya' : 'Tidak'}</span>
+                                  {isNeedDesign && accFileUrl && (
+                                    <Button
+                                      variant='ghost'
+                                      size='icon'
+                                      className='h-5 w-5 text-blue-600'
+                                      title='Lihat File Desain ACC'
+                                      asChild
+                                    >
+                                      <a
+                                        href={accFileUrl}
+                                        target='_blank'
+                                        rel='noopener noreferrer'
+                                      >
+                                        <Eye className='h-3 w-3' />
+                                      </a>
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </TableCell>
                         )}
                       {!showAllDashboard &&
