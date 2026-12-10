@@ -1095,86 +1095,46 @@ export default function ProjectItemsPage() {
     );
   }
 
-  const flowSteps = [
-    {
-      id: 1,
-      title: 'Upload SPD',
-      description:
-        project.need_design === 0 ? 'Tanpa Design' : 'Surat Permintaan Desain',
-      isCompleted: project.need_design === 0 || !!existingSpd?.spd_file,
-      isActive: true,
-      icon: FileText,
-      color: 'text-orange-600',
-      bgColor: 'bg-orange-500',
-      lightBg: 'bg-orange-50',
-      borderColor: 'border-orange-200',
-    },
-    {
-      id: 2,
-      title: 'ACC Design',
-      description:
-        project.need_design === 0 ? 'Tanpa Design' : 'Approval Desain',
-      isCompleted:
-        project.need_design === 0 || existingAcc?.status === 'Approved',
-      isActive: project.need_design === 0 || !!existingSpd?.spd_file,
-      icon: CheckCircle2,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-500',
-      lightBg: 'bg-emerald-50',
-      borderColor: 'border-emerald-200',
-    },
-    {
-      id: 3,
-      title: 'Upload SPH',
-      description:
-        project.need_design === 0 ? 'Tanpa Design' : 'Surat Penawaran Harga',
-      isCompleted: !!existingSph?.file,
-      isActive: project.need_design === 0 || existingAcc?.status === 'Approved',
-      icon: FileText,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-500',
-      lightBg: 'bg-blue-50',
-      borderColor: 'border-blue-200',
-    },
-    {
-      id: 4,
-      title: 'Upload SPK',
-      description: 'Surat Perintah Kerja',
-      isCompleted: !!existingSpk?.file || !!existingSpk?.spk_signed_file,
-      isActive: project.need_design === 0 || existingAcc?.status === 'Approved',
-      icon: ClipboardCheck,
-      color: 'text-purple-600',
-      bgColor: 'bg-purple-500',
-      lightBg: 'bg-purple-50',
-      borderColor: 'border-purple-200',
-    },
-    {
-      id: 5,
-      title: 'Project Items',
-      description: 'Add items',
-      isCompleted: items && items.length > 0,
-      isActive: !!existingSpk?.file || !!existingSpk?.spk_signed_file,
-      icon: Package,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-500',
-      lightBg: 'bg-blue-50',
-      borderColor: 'border-blue-200',
-    },
-    {
-      id: 6,
-      title: 'Upload BAST',
-      description: isSpkBelow50Juta
-        ? 'Tanpa BAST'
-        : 'Berita Acara Serah Terima',
-      isCompleted: isSpkBelow50Juta || !!project?.basts?.[0]?.file_path,
-      isActive: !!existingSpk?.file || !!existingSpk?.spk_signed_file,
-      icon: ShieldCheck,
-      color: 'text-teal-600',
-      bgColor: 'bg-teal-500',
-      lightBg: 'bg-teal-50',
-      borderColor: 'border-teal-200',
-    },
-  ];
+  const sphStep = {
+    id: 1,
+    title: 'Upload SPH',
+    description: 'Surat Penawaran Harga',
+    isCompleted: !!existingSph?.file,
+    isActive: true,
+    icon: FileText,
+    color: 'text-blue-600',
+    bgColor: 'bg-blue-500',
+    lightBg: 'bg-blue-50',
+    borderColor: 'border-blue-200',
+  };
+
+  const spkStep = {
+    id: 2,
+    title: 'Upload SPK',
+    description: 'Surat Perintah Kerja',
+    isCompleted: !!existingSpk?.file || !!existingSpk?.spk_signed_file,
+    isActive: true,
+    icon: ClipboardCheck,
+    color: 'text-purple-600',
+    bgColor: 'bg-purple-500',
+    lightBg: 'bg-purple-50',
+    borderColor: 'border-purple-200',
+  };
+
+  const itemsStep = {
+    id: 3,
+    title: 'Project Items',
+    description: 'Add items',
+    isCompleted: items && items.length > 0,
+    isActive: !!existingSpk?.file || !!existingSpk?.spk_signed_file,
+    icon: Package,
+    color: 'text-blue-600',
+    bgColor: 'bg-blue-500',
+    lightBg: 'bg-blue-50',
+    borderColor: 'border-blue-200',
+  };
+
+  const flowSteps = [sphStep, spkStep, itemsStep];
 
   return (
     <div className='flex flex-col gap-6 p-6 max-w-[1600px] mx-auto w-full'>
@@ -1320,416 +1280,13 @@ export default function ProjectItemsPage() {
       </div>
 
       {/* Document Section at Top */}
-      <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 w-full'>
-        {/* 1. SPD SECTION */}
+      <div className='grid grid-cols-1 md:grid-cols-2 gap-4 w-full'>
+        {/* 1. SPH SECTION */}
         <Card
           className={`border shadow-sm transition-all duration-300 ${
-            flowSteps[0].isActive
-              ? flowSteps[0].isCompleted
-                ? 'border-orange-200 bg-white ring-1 ring-orange-100'
-                : 'border-orange-300 bg-white ring-2 ring-orange-500 ring-offset-2'
-              : 'border-neutral-200 bg-neutral-50/80 opacity-60 grayscale-[0.5]'
-          }`}
-        >
-          <CardHeader className='pb-3 flex flex-row items-center justify-between gap-2 min-w-0'>
-            <button
-              className='flex items-center gap-2 flex-1 text-left min-w-0'
-              onClick={() => setIsSpdCollapsed((v) => !v)}
-            >
-              <div
-                className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${
-                  flowSteps[0].isActive
-                    ? 'bg-orange-100 text-orange-600'
-                    : 'bg-neutral-200 text-neutral-500'
-                }`}
-              >
-                1
-              </div>
-              <div className='flex-1 min-w-0'>
-                <CardTitle
-                  className='text-sm sm:text-base text-neutral-800 truncate'
-                  title='Upload SPD'
-                >
-                  Upload SPD
-                </CardTitle>
-                <p
-                  className='text-[9px] sm:text-[10px] text-muted-foreground uppercase tracking-wider truncate'
-                  title='Surat Permintaan Desain'
-                >
-                  'Surat Permintaan Desain'
-                </p>
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 text-neutral-400 transition-transform duration-200 mr-1 shrink-0 ${
-                  isSpdCollapsed ? '-rotate-90' : ''
-                }`}
-              />
-            </button>
-          </CardHeader>
-          {!isSpdCollapsed && (
-            <CardContent>
-              {existingSpd?.spd_file ? (
-                <>
-                  <div className='p-3 rounded-xl bg-orange-50/80 border border-orange-100 flex items-center justify-between shadow-sm min-w-0 gap-2'>
-                    <div className='flex items-center gap-3 min-w-0 flex-1 mr-2'>
-                      <div className='h-8 w-8 rounded-lg bg-white shadow-sm border border-orange-100 flex items-center justify-center text-orange-600 shrink-0'>
-                        <FileText className='h-4 w-4' />
-                      </div>
-                      <div className='min-w-0 flex-1'>
-                        <p
-                          className='text-xs font-bold text-orange-900 truncate'
-                          title='SPD Document'
-                        >
-                          SPD Document
-                        </p>
-                        <p className='text-[10px] text-orange-600/80 truncate'>
-                          {format(
-                            new Date(
-                              existingSpd.target_selesai ||
-                                existingSpd.tanggal ||
-                                existingSpd.created_at
-                            ),
-                            'MMM d, yyyy'
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant='ghost'
-                      size='icon'
-                      className='h-8 w-8 text-orange-600 hover:bg-orange-200 bg-white shadow-sm border border-orange-100 shrink-0'
-                      asChild
-                    >
-                      <a
-                        href={`${(
-                          process.env.NEXT_PUBLIC_API_URL ||
-                          'http://localhost:8000'
-                        ).replace('/api', '')}/storage/${existingSpd.spd_file}`}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                      >
-                        <FileDown className='h-4 w-4' />
-                      </a>
-                    </Button>
-                  </div>
-
-                  {project?.file_pendukung_spd && project.file_pendukung_spd.length > 0 && (
-                    <div className='mt-3 pt-3 border-t border-orange-100 space-y-2'>
-                      <p className='text-[10px] font-bold text-orange-700 uppercase tracking-wider'>
-                        Link Pendukung
-                      </p>
-                      <div className='flex items-center justify-between p-2 rounded-lg bg-white border border-orange-50 shadow-sm min-w-0 gap-2'>
-                        <div className='flex items-center gap-2 overflow-hidden min-w-0 flex-1 mr-2'>
-                          <FileText className='h-3 w-3 text-orange-400 shrink-0' />
-                          <span
-                            className='text-[10px] text-orange-800 truncate'
-                            title='Link Pendukung'
-                          >
-                            Link Pendukung
-                          </span>
-                        </div>
-                        <Button
-                          variant='ghost'
-                          size='icon'
-                          className='h-6 w-6 text-orange-600 hover:bg-orange-50 shrink-0'
-                          asChild
-                        >
-                          <a
-                            href={project.file_pendukung_spd[0].file.startsWith('http') ? project.file_pendukung_spd[0].file : `http://${project.file_pendukung_spd[0].file}`}
-                            target='_blank'
-                            rel='noopener noreferrer'
-                          >
-                            <ExternalLink className='h-3 w-3' />
-                          </a>
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='w-full h-8 text-[10px] border-orange-200 text-orange-600 hover:bg-orange-50 mt-3 shrink-0'
-                    disabled={
-                      !flowSteps[0].isActive || project.need_design === 0
-                    }
-                    onClick={handleOpenSpdModal}
-                  >
-                    <Pencil className='h-3 w-3 mr-1' />
-                    Edit
-                  </Button>
-                </>
-              ) : (
-                <div className='space-y-3'>
-                  <p className='text-xs text-muted-foreground italic'>
-                    {project.need_design === 0
-                      ? 'Tanpa Desain'
-                      : 'Belum ada file SPD.'}
-                  </p>
-
-                  {project?.file_pendukung_spd &&
-                    project.file_pendukung_spd.length > 0 &&
-                    project.file_pendukung_spd[0]?.file && (
-                      <div className='pt-2 border-t border-orange-100 space-y-2'>
-                        <p className='text-[10px] font-bold text-orange-700 uppercase tracking-wider'>
-                          Link Pendukung
-                        </p>
-                        <div className='flex items-center justify-between p-2 rounded-lg bg-white border border-orange-50 shadow-sm min-w-0 gap-2'>
-                          <div className='flex items-center gap-2 overflow-hidden min-w-0 flex-1 mr-2'>
-                            <FileText className='h-3 w-3 text-orange-400 shrink-0' />
-                            <span
-                              className='text-[10px] text-orange-800 truncate'
-                              title='Link Pendukung'
-                            >
-                              Link Pendukung
-                            </span>
-                          </div>
-                          <Button
-                            variant='ghost'
-                            size='icon'
-                            className='h-6 w-6 text-orange-600 hover:bg-orange-50 shrink-0'
-                            asChild
-                          >
-                            <a
-                              href={
-                                project.file_pendukung_spd[0].file.startsWith(
-                                  'http'
-                                )
-                                  ? project.file_pendukung_spd[0].file
-                                  : `http://${project.file_pendukung_spd[0].file}`
-                              }
-                              target='_blank'
-                              rel='noopener noreferrer'
-                            >
-                              <ExternalLink className='h-3 w-3' />
-                            </a>
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='w-full h-8 text-[10px] border-orange-200 text-orange-600 hover:bg-orange-50 shrink-0'
-                    disabled={
-                      !flowSteps[0].isActive || project.need_design === 0
-                    }
-                    onClick={handleOpenSpdModal}
-                  >
-                    <Upload className='h-3 w-3 mr-1' />
-                    Upload SPD
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          )}
-        </Card>
-
-        {/* 2. ACC DESIGN SECTION */}
-        <Card
-          className={`border shadow-sm transition-all duration-300 ${
-            flowSteps[1].isActive
-              ? flowSteps[1].isCompleted
-                ? 'border-emerald-200 bg-white ring-1 ring-emerald-100'
-                : 'border-emerald-300 bg-white ring-2 ring-emerald-500 ring-offset-2'
-              : 'border-neutral-200 bg-neutral-50/80 opacity-60 grayscale-[0.5]'
-          }`}
-        >
-          <CardHeader className='pb-3 flex flex-row items-center justify-between gap-2 min-w-0'>
-            <button
-              className='flex items-center gap-2 flex-1 text-left min-w-0'
-              onClick={() => setIsAccCollapsed((v) => !v)}
-            >
-              <div
-                className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${
-                  flowSteps[1].isActive
-                    ? 'bg-emerald-100 text-emerald-600'
-                    : 'bg-neutral-200 text-neutral-500'
-                }`}
-              >
-                2
-              </div>
-              <div className='flex-1 min-w-0'>
-                <CardTitle
-                  className='text-sm sm:text-base text-neutral-800 truncate'
-                  title='ACC Design'
-                >
-                  ACC Design
-                </CardTitle>
-                <p
-                  className='text-[9px] sm:text-[10px] text-muted-foreground uppercase tracking-wider truncate'
-                  title='Approval Status'
-                >
-                  'Approval Status'
-                </p>
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 text-neutral-400 transition-transform duration-200 mr-1 shrink-0 ${
-                  isAccCollapsed ? '-rotate-90' : ''
-                }`}
-              />
-            </button>
-          </CardHeader>
-          {!isAccCollapsed && (
-            <CardContent className='space-y-4'>
-              {existingAcc ? (
-                <div className='space-y-3'>
-                  <div className='space-y-2'>
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${
-                        existingAcc.status === 'Approved'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}
-                    >
-                      <CheckCircle2 className='h-3 w-3 shrink-0' />
-                      <span className='truncate'>{existingAcc.status}</span>
-                    </div>
-                    {existingAcc.tanggal_kirim && (
-                      <p className='text-[10px] text-muted-foreground truncate'>
-                        Kirim:{' '}
-                        {format(
-                          new Date(existingAcc.tanggal_kirim),
-                          'MMM d, yyyy'
-                        )}
-                      </p>
-                    )}
-                    {existingAcc.tanggal_acc && (
-                      <p className='text-[10px] text-muted-foreground truncate'>
-                        ACC:{' '}
-                        {format(
-                          new Date(existingAcc.tanggal_acc),
-                          'MMM d, yyyy'
-                        )}
-                      </p>
-                    )}
-                    {existingAcc.bukti_acc && (
-                      <a
-                        href={`${(
-                          process.env.NEXT_PUBLIC_API_URL ||
-                          'http://localhost:8000'
-                        ).replace('/api', '')}/storage/${
-                          existingAcc.bukti_acc
-                        }`}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className='text-[10px] text-emerald-600 hover:underline flex items-center gap-1 min-w-0'
-                      >
-                        <FileDown className='h-3 w-3 shrink-0' />
-                        <span className='truncate'>Bukti ACC</span>
-                      </a>
-                    )}
-                  </div>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='w-full h-8 text-[10px] border-emerald-200 text-emerald-600 hover:bg-emerald-50 shrink-0'
-                    disabled={
-                      !flowSteps[1].isActive || project.need_design === 0
-                    }
-                    onClick={() => setIsAccModalOpen(true)}
-                  >
-                    <Pencil className='h-3 w-3 mr-1' />
-                    Update ACC Design
-                  </Button>
-                </div>
-              ) : (
-                <div className='space-y-3'>
-                  <p className='text-xs text-muted-foreground italic'>
-                    {project.need_design === 0
-                      ? 'Tanpa Desain'
-                      : 'Belum ada data ACC.'}
-                  </p>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='w-full h-8 text-[10px] border-emerald-200 text-emerald-600 hover:bg-emerald-50 shrink-0'
-                    disabled={
-                      !flowSteps[1].isActive || project.need_design === 0
-                    }
-                    onClick={() => setIsAccModalOpen(true)}
-                  >
-                    <Pencil className='h-3 w-3 mr-1' />
-                    Update ACC Design
-                  </Button>
-                </div>
-              )}
-
-              {/* Design Progress Files from Studio */}
-              {existingSpd?.design_progres &&
-                existingSpd.design_progres.length > 0 && (
-                  <div className='pt-4 border-t border-neutral-100 space-y-3'>
-                    <p className='text-[10px] uppercase font-bold text-neutral-500 flex items-center gap-1.5 truncate'>
-                      <ImageIcon className='h-3 w-3 shrink-0' />
-                      Design Progress Files
-                    </p>
-                    <div className='space-y-2 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar'>
-                      {existingSpd.design_progres.map((p) => (
-                        <div
-                          key={p.id}
-                          className='p-2 rounded-lg border border-neutral-100 bg-neutral-50/50 space-y-1.5 min-w-0'
-                        >
-                          <div className='flex items-start justify-between gap-2 min-w-0'>
-                            <div className='min-w-0 flex-1'>
-                              <p
-                                className='text-[10px] font-bold text-neutral-800 truncate'
-                                title={p.tahap_design?.nama}
-                              >
-                                {p.tahap_design?.nama}
-                              </p>
-                              <p className='text-[8px] text-muted-foreground'>
-                                Submit:{' '}
-                                {p.tanggal_selesai
-                                  ? format(
-                                      new Date(p.tanggal_selesai),
-                                      'MMM d, yyyy'
-                                    )
-                                  : '-'}
-                              </p>
-                            </div>
-                            {p.file && (
-                              <Button
-                                variant='ghost'
-                                size='icon'
-                                className='h-6 w-6 text-blue-600 bg-white shadow-sm border border-blue-50 shrink-0'
-                                asChild
-                              >
-                                <a
-                                  href={`${(
-                                    process.env.NEXT_PUBLIC_API_URL ||
-                                    'http://localhost:8000'
-                                  ).replace('/api', '')}/storage/${p.file}`}
-                                  target='_blank'
-                                  rel='noopener noreferrer'
-                                >
-                                  <FileDown className='h-3 w-3' />
-                                </a>
-                              </Button>
-                            )}
-                          </div>
-                          {p.catatan && (
-                            <p className='text-[9px] text-neutral-600 bg-white p-1.5 rounded border border-neutral-50 italic break-words'>
-                              "{p.catatan}"
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-            </CardContent>
-          )}
-        </Card>
-
-        {/* 3. SPH SECTION */}
-        <Card
-          className={`border shadow-sm transition-all duration-300 ${
-            flowSteps[2].isActive
-              ? flowSteps[2].isCompleted
-                ? 'border-blue-200 bg-white ring-1 ring-blue-100'
-                : 'border-blue-300 bg-white ring-2 ring-blue-500 ring-offset-2'
-              : 'border-neutral-200 bg-neutral-50/80 opacity-60 grayscale-[0.5]'
+            sphStep.isCompleted
+              ? 'border-blue-200 bg-white ring-1 ring-blue-100'
+              : 'border-blue-300 bg-white ring-2 ring-blue-500 ring-offset-2'
           }`}
         >
           <CardHeader className='pb-3 flex flex-row items-center justify-between gap-2 min-w-0'>
@@ -1737,14 +1294,8 @@ export default function ProjectItemsPage() {
               className='flex items-center gap-2 flex-1 text-left min-w-0'
               onClick={() => setIsSphCollapsed((v) => !v)}
             >
-              <div
-                className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${
-                  flowSteps[2].isActive
-                    ? 'bg-blue-100 text-blue-600'
-                    : 'bg-neutral-200 text-neutral-500'
-                }`}
-              >
-                3
+              <div className='h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 bg-blue-100 text-blue-600'>
+                1
               </div>
               <div className='flex-1 min-w-0'>
                 <CardTitle
@@ -1757,7 +1308,7 @@ export default function ProjectItemsPage() {
                   className='text-[9px] sm:text-[10px] text-muted-foreground uppercase tracking-wider truncate'
                   title='Surat Penawaran'
                 >
-                  'Surat Penawaran'
+                  Surat Penawaran
                 </p>
               </div>
               <ChevronDown
@@ -1868,10 +1419,7 @@ export default function ProjectItemsPage() {
                     size='sm'
                     variant='outline'
                     className='w-full h-8 text-[10px] border-blue-200 text-blue-700 hover:bg-blue-50 shrink-0'
-                    disabled={
-                      !flowSteps[2].isActive ||
-                      existingSph?.status === 'approved'
-                    }
+                    disabled={existingSph?.status === 'approved'}
                     onClick={handleOpenEditSph}
                   >
                     <Pencil className='h-3 w-3 mr-1' />
@@ -1881,10 +1429,7 @@ export default function ProjectItemsPage() {
                     size='sm'
                     variant='outline'
                     className='w-full h-8 text-[10px] border-blue-200 text-blue-600 hover:bg-blue-50 shrink-0'
-                    disabled={
-                      !flowSteps[2].isActive ||
-                      existingSph?.status === 'approved'
-                    }
+                    disabled={existingSph?.status === 'approved'}
                     onClick={() => setIsSphModalOpen(true)}
                   >
                     <Upload className='h-3 w-3 mr-1' />
@@ -1894,15 +1439,12 @@ export default function ProjectItemsPage() {
               ) : (
                 <div className='space-y-3'>
                   <p className='text-xs text-muted-foreground italic'>
-                    {project.need_design === 0
-                      ? 'Tanpa Desain'
-                      : 'Belum ada file SPH.'}
+                    Belum ada file SPH.
                   </p>
                   <Button
                     size='sm'
                     variant='outline'
                     className='w-full h-8 text-[10px] border-blue-200 text-blue-600 hover:bg-blue-50 shrink-0'
-                    disabled={!flowSteps[2].isActive}
                     onClick={() => setIsSphModalOpen(true)}
                   >
                     <Upload className='h-3 w-3 mr-1' />
@@ -2017,14 +1559,12 @@ export default function ProjectItemsPage() {
           )}
         </Card>
 
-        {/* 4. SPK SECTION */}
+        {/* 2. SPK SECTION */}
         <Card
           className={`border shadow-sm transition-all duration-300 ${
-            flowSteps[3].isActive
-              ? flowSteps[3].isCompleted
-                ? 'border-purple-200 bg-white ring-1 ring-purple-100'
-                : 'border-purple-300 bg-white ring-2 ring-purple-500 ring-offset-2'
-              : 'border-neutral-200 bg-neutral-50/80 opacity-60 grayscale-[0.5]'
+            spkStep.isCompleted
+              ? 'border-purple-200 bg-white ring-1 ring-purple-100'
+              : 'border-purple-300 bg-white ring-2 ring-purple-500 ring-offset-2'
           }`}
         >
           <CardHeader className='pb-3 flex flex-row items-center justify-between gap-2 min-w-0'>
@@ -2032,14 +1572,8 @@ export default function ProjectItemsPage() {
               className='flex items-center gap-2 flex-1 text-left min-w-0'
               onClick={() => setIsSpkCollapsed((v) => !v)}
             >
-              <div
-                className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${
-                  flowSteps[3].isActive
-                    ? 'bg-purple-100 text-purple-600'
-                    : 'bg-neutral-200 text-neutral-500'
-                }`}
-              >
-                4
+              <div className='h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 bg-purple-100 text-purple-600'>
+                2
               </div>
               <div className='flex-1 min-w-0'>
                 <CardTitle
@@ -2191,7 +1725,6 @@ export default function ProjectItemsPage() {
                             variant='ghost'
                             size='icon'
                             className='h-8 w-8 text-neutral-400 hover:bg-neutral-100 bg-white shadow-sm border border-neutral-100'
-                            disabled={!flowSteps[3].isActive}
                             onClick={() => setIsSignedSpkModalOpen(true)}
                           >
                             <Upload className='h-3 w-3' />
@@ -2214,7 +1747,6 @@ export default function ProjectItemsPage() {
                     size='sm'
                     variant='outline'
                     className='w-full h-8 text-[10px] border-purple-200 text-purple-700 hover:bg-purple-50 shrink-0 mt-1'
-                    disabled={!flowSteps[3].isActive}
                     onClick={handleOpenEditSpk}
                   >
                     <Pencil className='h-3 w-3 mr-1' />
@@ -2224,7 +1756,6 @@ export default function ProjectItemsPage() {
                       size='sm'
                       variant='outline'
                       className='w-full h-8 text-[10px] border-purple-200 text-purple-600 hover:bg-purple-50 shrink-0 mt-1'
-                      disabled={!flowSteps[3].isActive}
                       onClick={handleOpenUploadSpk}
                     >
                       <Upload className='h-3 w-3 mr-1' />
@@ -2240,7 +1771,6 @@ export default function ProjectItemsPage() {
                     size='sm'
                     variant='outline'
                     className='w-full h-8 text-[10px] border-purple-200 text-purple-600 hover:bg-purple-50 shrink-0'
-                    disabled={!flowSteps[3].isActive}
                     onClick={handleOpenUploadSpk}
                   >
                     <Upload className='h-3 w-3 mr-1' />
@@ -2251,129 +1781,10 @@ export default function ProjectItemsPage() {
             </CardContent>
           )}
         </Card>
-
-        {/* 6. BAST SECTION */}
-        <Card
-          className={`border shadow-sm transition-all duration-300 ${
-            flowSteps[5].isActive
-              ? flowSteps[5].isCompleted
-                ? 'border-teal-200 bg-white ring-1 ring-teal-100'
-                : 'border-teal-300 bg-white ring-2 ring-teal-500 ring-offset-2'
-              : 'border-neutral-200 bg-neutral-50/80 opacity-60 grayscale-[0.5]'
-          }`}
-        >
-          <CardHeader className='pb-3 flex flex-row items-center justify-between gap-2 min-w-0'>
-            <button
-              className='flex items-center gap-2 flex-1 text-left min-w-0'
-              onClick={() => setIsBastCollapsed((v) => !v)}
-            >
-              <div
-                className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${
-                  flowSteps[5].isActive
-                    ? 'bg-teal-100 text-teal-600'
-                    : 'bg-neutral-200 text-neutral-500'
-                }`}
-              >
-                6
-              </div>
-              <div className='flex-1 min-w-0'>
-                <CardTitle
-                  className='text-sm sm:text-base text-neutral-800 truncate'
-                  title='Upload BAST'
-                >
-                  Upload BAST
-                </CardTitle>
-                <p
-                  className='text-[9px] sm:text-[10px] text-muted-foreground uppercase tracking-wider truncate'
-                  title='Berita Acara Serah Terima'
-                >
-                  Berita Acara Serah Terima
-                </p>
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 text-neutral-400 transition-transform duration-200 mr-1 shrink-0 ${
-                  isBastCollapsed ? '-rotate-90' : ''
-                }`}
-              />
-            </button>
-          </CardHeader>
-          {!isBastCollapsed && (
-            <CardContent>
-              {project?.basts && project.basts.length > 0 ? (
-                <div className='space-y-3'>
-                  <div className='p-3 rounded-xl bg-teal-50/80 border border-teal-100 flex items-center justify-between shadow-sm min-w-0 gap-2'>
-                    <div className='flex items-center gap-3 min-w-0 flex-1 mr-2'>
-                      <div className='h-8 w-8 rounded-lg bg-white shadow-sm border border-teal-100 flex items-center justify-center text-teal-600 shrink-0'>
-                        <ShieldCheck className='h-4 w-4' />
-                      </div>
-                      <div className='min-w-0 flex-1'>
-                        <p
-                          className='text-xs font-bold text-teal-900 truncate'
-                          title={project.basts[0].no_surat}
-                        >
-                          {project.basts[0].no_surat}
-                        </p>
-                        <p className='text-[10px] text-teal-600/80 truncate'>
-                          {project.basts[0].date
-                            ? format(new Date(project.basts[0].date), 'MMM d, yyyy')
-                            : '-'}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant='ghost'
-                      size='icon'
-                      className='h-8 w-8 text-teal-600 hover:bg-teal-200 bg-white shadow-sm border border-teal-100 shrink-0'
-                      asChild
-                    >
-                      <a
-                        href={project.basts[0].file_url || `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace('/api', '')}/storage/${project.basts[0].file_path}`}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                      >
-                        <FileDown className='h-4 w-4' />
-                      </a>
-                    </Button>
-                  </div>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='w-full h-8 text-[10px] border-teal-200 text-teal-700 hover:bg-teal-50 shrink-0'
-                    disabled={!flowSteps[5].isActive}
-                    onClick={handleOpenEditBast}
-                  >
-                    <Pencil className='h-3 w-3 mr-1' />
-                    Edit BAST
-                  </Button>
-                </div>
-              ) : (
-                <div className='space-y-3'>
-                  <p className='text-xs text-muted-foreground italic'>
-                    {isSpkBelow50Juta
-                      ? 'Nominal SPK kurang dari 50 juta, Tanpa BAST'
-                      : 'Belum ada file BAST.'}
-                  </p>
-                  {!isSpkBelow50Juta && (
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      className='w-full h-8 text-[10px] border-teal-200 text-teal-600 hover:bg-teal-50 shrink-0'
-                      disabled={!flowSteps[5].isActive}
-                      onClick={() => setIsBastModalOpen(true)}
-                    >
-                      <Upload className='h-3 w-3 mr-1' />
-                      Upload BAST
-                    </Button>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          )}
-        </Card>
       </div>
       <Card
         className={`border shadow-sm overflow-hidden transition-all duration-300 w-full ${
-          flowSteps[4].isActive && !flowSteps[4].isCompleted
+          itemsStep.isActive && !itemsStep.isCompleted
             ? 'ring-2 ring-blue-500 ring-offset-2'
             : 'ring-1 ring-neutral-200/50'
         }`}
@@ -2381,7 +1792,7 @@ export default function ProjectItemsPage() {
         <CardHeader className='bg-blue-50/50 border-b border-blue-100 flex flex-row items-center justify-between py-4'>
           <div className='flex items-center gap-3'>
             <div className='h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold'>
-              5
+              3
             </div>
             <div>
               <CardTitle className='text-lg text-blue-900'>
@@ -2424,7 +1835,7 @@ export default function ProjectItemsPage() {
             </div>
             <Button
               onClick={() => {
-                if (!flowSteps[4].isActive) {
+                if (!itemsStep.isActive) {
                   toast.error('Upload SPK terlebih dahulu sebelum mengisi Project Items');
                   return;
                 }
@@ -2432,7 +1843,7 @@ export default function ProjectItemsPage() {
               }}
               variant='outline'
               className='border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 shadow-sm'
-              disabled={!flowSteps[4].isActive}
+              disabled={!itemsStep.isActive}
             >
               <Upload className='mr-2 h-4 w-4' />
               Import Excel
@@ -2440,14 +1851,14 @@ export default function ProjectItemsPage() {
 
             <Button
               onClick={() => {
-                if (!flowSteps[4].isActive) {
+                if (!itemsStep.isActive) {
                   toast.error('Upload SPK terlebih dahulu sebelum mengisi Project Items');
                   return;
                 }
                 handleAddItem();
               }}
               className='bg-blue-600 hover:bg-blue-700 shadow-sm transition-all hover:scale-105 active:scale-95'
-              disabled={!flowSteps[4].isActive}
+              disabled={!itemsStep.isActive}
             >
               <Plus className='mr-2 h-4 w-4' />
               Add Item
