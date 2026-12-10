@@ -1036,10 +1036,15 @@ export default function ParentProjectDetailPage() {
 
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        PIC Penerima (Studio)
+                        PIC Desainer
                       </p>
                       <p className="font-semibold text-neutral-800 text-xs mt-1">
-                        {orderDesain.penerima?.name ? (
+                        {orderDesain.desainer_list && orderDesain.desainer_list.length > 0 ? (
+                          <span className="text-blue-700 inline-flex items-center gap-1">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                            {orderDesain.desainer_list.map((d) => d.name).join(', ')}
+                          </span>
+                        ) : orderDesain.penerima?.name ? (
                           <span className="text-blue-700 inline-flex items-center gap-1">
                             <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                             {orderDesain.penerima.name}
@@ -1515,17 +1520,6 @@ export default function ParentProjectDetailPage() {
                               <span className="w-1.5 h-1.5 rounded-full mr-1 bg-emerald-500" />
                               SPH Terunggah
                             </Badge>
-                            {cp.sphs?.[0]?.file && (
-                              <a
-                                href={`/storage/${cp.sphs[0].file}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[10px] font-semibold text-orange-600 hover:text-orange-700 hover:underline inline-flex items-center gap-0.5"
-                              >
-                                <Download className="h-2.5 w-2.5" />
-                                Unduh
-                              </a>
-                            )}
                           </div>
                         ) : (
                           <Button
@@ -1558,17 +1552,6 @@ export default function ParentProjectDetailPage() {
                               <span className="w-1.5 h-1.5 rounded-full mr-1 bg-blue-500" />
                               {cp.spk?.nomor_spk || cp.spk_number}
                             </Badge>
-                            {cp.spk?.file && (
-                              <a
-                                href={`/storage/${cp.spk.file}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[10px] font-semibold text-orange-600 hover:text-orange-700 hover:underline inline-flex items-center gap-0.5"
-                              >
-                                <Download className="h-2.5 w-2.5" />
-                                Unduh File
-                              </a>
-                            )}
                           </div>
                         ) : (
                           <Button
