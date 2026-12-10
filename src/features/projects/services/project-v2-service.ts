@@ -13,6 +13,22 @@ export interface ProjectV2 {
   tanggal_selesai?: string | null;
   status: string;
   need_design: number;
+  parent_project_id?: number | null;
+  parent_project?: {
+    id: number;
+    pakai_desain: boolean;
+    order_desain?: {
+      id: number;
+      status?: string;
+      progres?: Array<{
+        id: number;
+        tahap: number;
+        status_approval?: 'review' | 'revisi' | 'acc' | string;
+        file_acc?: string | null;
+        file_acc_url?: string | null;
+      }>;
+    } | null;
+  } | null;
   drawing_progress?: number;
   latest_drawing_submit?: string | null;
   progres_produksi?: number;

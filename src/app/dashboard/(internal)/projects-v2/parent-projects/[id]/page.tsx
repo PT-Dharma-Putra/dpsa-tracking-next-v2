@@ -1948,6 +1948,21 @@ export default function ParentProjectDetailPage() {
                   className="text-sm border-neutral-200"
                 />
               </div>
+
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 px-3 py-2 flex items-center justify-between text-xs">
+                <span className="text-neutral-600 font-medium">Status Desain (mengikuti Parent Project)</span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[11px] font-semibold shadow-none',
+                    parentProject.pakai_desain
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+                  )}
+                >
+                  {parentProject.pakai_desain ? 'Pakai Desain (Ya)' : 'Tanpa Desain (Tidak)'}
+                </Badge>
+              </div>
             </TabsContent>
 
             {/* Tab: Kaitkan Projek Eksisting */}
