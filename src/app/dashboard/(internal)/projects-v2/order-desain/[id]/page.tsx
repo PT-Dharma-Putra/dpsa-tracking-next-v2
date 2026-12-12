@@ -210,11 +210,12 @@ export default function OrderDesainDetailPage() {
         pic_desainer: terimaPicDesainer,
         catatan_penerima: terimaCatatanStudio.trim() || null,
       }),
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['order-desain-detail', orderId] });
       queryClient.invalidateQueries({ queryKey: ['order-desain-studio-list'] });
+      queryClient.invalidateQueries({ queryKey: ['order-desain-stats'] });
       queryClient.invalidateQueries({ queryKey: ['parent-project'] });
-      toast.success('Order desain berhasil diterima dan ditugaskan');
+      toast.success(data?.message || 'Data approval order desain berhasil disimpan');
       setIsTerimaModalOpen(false);
       setTerimaCatatanStudio('');
     },
@@ -406,6 +407,7 @@ export default function OrderDesainDetailPage() {
   );
   const canCompleteAcceptance = !isAcceptanceComplete && !isAlreadyAcc &&
     (order.status === 'Pending' || order.status === 'Diproses');
+  const canEditApproval = !canCompleteAcceptance && order.status !== 'Ditolak';
   const isTambahDataDisabled = !isAcceptanceComplete || isAlreadyAcc || isWaitingReview;
   const tambahDataDisabledReason = isAlreadyAcc
     ? 'Desain sudah di-ACC, tidak dapat menambah data progres baru'
@@ -591,6 +593,19 @@ export default function OrderDesainDetailPage() {
             >
               <Check className="h-4 w-4 mr-1.5" />
               Terima Order Ini
+            </Button>
+          )}
+
+          {canEditApproval && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleOpenTerimaModal}
+              disabled={terimaMutation.isPending}
+              className="border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 hover:text-indigo-800 shadow-sm text-xs h-8 ml-1 font-medium"
+            >
+              <Pencil className="h-3.5 w-3.5 mr-1.5" />
+              Edit Approval
             </Button>
           )}
         </div>
@@ -1639,10 +1654,12 @@ export default function OrderDesainDetailPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-900">
               <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              Terima & Approval Order Desain
+              {canEditApproval ? 'Edit Approval Order Desain' : 'Terima & Approval Order Desain'}
             </DialogTitle>
             <DialogDescription>
-              Konfirmasi penerimaan order, sesuaikan target selesai dan tentukan desainer yang bertugas.
+              {canEditApproval
+                ? 'Perbarui tanggal diterima, target selesai studio, PIC desainer, atau catatan dari Studio.'
+                : 'Konfirmasi penerimaan order, sesuaikan target selesai dan tentukan desainer yang bertugas.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -1826,7 +1843,11 @@ export default function OrderDesainDetailPage() {
               disabled={terimaMutation.isPending}
             >
               <Check className="h-4 w-4 mr-1.5" />
-              {terimaMutation.isPending ? 'Menyimpan...' : 'Terima & Tugaskan Order'}
+              {terimaMutation.isPending
+                ? 'Menyimpan...'
+                : canEditApproval
+                ? 'Simpan Perubahan'
+                : 'Terima & Tugaskan Order'}
             </Button>
           </DialogFooter>
         </DialogContent>
