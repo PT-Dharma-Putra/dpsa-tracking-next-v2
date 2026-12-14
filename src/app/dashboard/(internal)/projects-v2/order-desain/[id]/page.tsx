@@ -452,15 +452,6 @@ export default function OrderDesainDetailPage() {
                 </span>
               </span>
 
-              {order.target_acuan && (
-                <span className="flex items-center gap-1.5 text-xs text-neutral-600">
-                  <Clock className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                  <span>
-                    Target Acuan: {format(new Date(order.target_acuan), 'dd MMMM yyyy', { locale: localeId })}
-                  </span>
-                </span>
-              )}
-
               <span className="flex items-center gap-1.5 text-xs text-neutral-600">
                 <Clock className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
                 <span>
