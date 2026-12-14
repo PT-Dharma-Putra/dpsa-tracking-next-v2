@@ -33,13 +33,13 @@ import {
   ExternalLink,
   Loader2,
   Eye,
+  Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { orderDesainService } from '@/features/projects/services/order-desain-service';
 import { OrderDesainItem, OrderDesainProgresItem } from '@/features/projects/services/parent-project-service';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -359,20 +359,62 @@ export default function OrderDesainDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-3 text-slate-500">
-        <RefreshCw className="h-8 w-8 animate-spin text-indigo-600" />
-        <p className="text-sm font-medium">Memuat detail Order Desain...</p>
+      <div className="flex flex-col gap-3 pt-3 md:pt-4 pb-8 font-sans">
+        {/* Header Skeleton */}
+        <div className="flex items-start gap-3">
+          <div className="h-8 w-8 rounded-lg bg-neutral-100 animate-pulse shrink-0" />
+          <div className="space-y-2 flex-1">
+            <div className="h-5 w-64 bg-neutral-100 rounded animate-pulse" />
+            <div className="h-3.5 w-96 bg-neutral-100 rounded animate-pulse" />
+          </div>
+        </div>
+
+        {/* KPI Skeleton */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-[68px] rounded-xl border border-neutral-100 bg-white animate-pulse">
+              <div className="p-3 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-neutral-100" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-2.5 w-20 bg-neutral-100 rounded" />
+                  <div className="h-5 w-14 bg-neutral-100 rounded" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Section Cards Skeleton */}
+        <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden shadow-sm">
+          <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/30 flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-neutral-100 animate-pulse" />
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-32 bg-neutral-100 rounded animate-pulse" />
+              <div className="h-2.5 w-48 bg-neutral-100 rounded animate-pulse" />
+            </div>
+          </div>
+          <div className="p-4 space-y-3">
+            <div className="h-28 rounded-xl bg-neutral-50 border border-neutral-100 animate-pulse" />
+            <div className="h-36 rounded-xl bg-neutral-50 border border-neutral-100 animate-pulse" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (isError || !order) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-3 text-slate-500">
-        <AlertCircle className="h-10 w-10 text-rose-500" />
-        <p className="text-base font-semibold text-slate-800">Order Desain tidak ditemukan</p>
-        <Link href="/dashboard/projects-v2/order-desain">
-          <Button variant="outline" size="sm">Kembali ke Daftar</Button>
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-2.5 font-sans">
+        <div className="h-12 w-12 rounded-full bg-red-50 flex items-center justify-center">
+          <AlertCircle className="h-6 w-6 text-red-500" />
+        </div>
+        <p className="text-sm font-bold text-neutral-800">Order Desain tidak ditemukan</p>
+        <p className="text-xs text-neutral-500">Data yang Anda cari tidak tersedia atau telah dihapus.</p>
+        <Link href="/dashboard/projects-v2/order-desain" className="mt-1">
+          <Button variant="outline" size="sm" className="h-8 text-xs border-neutral-200 bg-white">
+            <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
+            Kembali ke Daftar
+          </Button>
         </Link>
       </div>
     );
@@ -419,167 +461,71 @@ export default function OrderDesainDetailPage() {
   const parentProject = order.parent_project || order.parentProject;
   const client = parentProject?.client;
 
+  const orderStatusSummary =
+    order.status === 'Selesai'
+      ? { label: 'Selesai', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' }
+      : order.status === 'Diproses'
+      ? { label: 'Diproses', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100' }
+      : order.status === 'Ditolak'
+      ? { label: 'Ditolak', color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-100' }
+      : { label: order.status || 'Pending', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-100' };
+
+  const revisiSummary =
+    revisionCount >= 3
+      ? { color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-100' }
+      : revisionCount >= 2
+      ? { color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-100' }
+      : { color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' };
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header Info (No enclosed Card, matching parent-projects/5 style) */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
-        <div className="flex items-start gap-4">
+    <div className="flex flex-col gap-3 pt-3 md:pt-4 pb-8 font-sans">
+      {/* Compact Page Header - Dashboard Style */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             onClick={() => router.push('/dashboard/projects-v2/order-desain')}
-            className="rounded-full hover:bg-neutral-100 mt-0.5 shrink-0"
+            className="h-8 w-8 rounded-lg border-neutral-200 bg-white text-neutral-600 hover:text-orange-600 hover:border-orange-200 hover:bg-orange-50/50 shadow-xs shrink-0 mt-0.5"
             title="Kembali ke Daftar Order Desain"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4 w-4" />
           </Button>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-                {parentProject?.nama || 'Order Desain'}
-              </h1>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono">
-                {order.no_order}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold tracking-tight text-neutral-900 leading-tight">
+              {parentProject?.nama || 'Order Desain'}
+            </h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 font-medium">
+              <span className="bg-white border border-neutral-200 px-1.5 py-0.5 rounded text-neutral-600 text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                Order Desain
               </span>
-            </div>
-            <p className="text-xs text-muted-foreground italic">Order Desain Detail (Studio View)</p>
-
-            {/* Metadata Row */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5">
               {client?.name && (
-                <span className="flex items-center gap-1.5 text-xs text-neutral-600">
-                  <Building2 className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                  <span>{client.name}</span>
+                <span className="flex items-center gap-1 text-neutral-600">
+                  <Building2 className="h-3.5 w-3.5 text-neutral-400" />
+                  {client.name}
                 </span>
               )}
-
-              <span className="flex items-center gap-1.5 text-xs text-neutral-600">
-                <Calendar className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                <span>
-                  Order: {order.tanggal_order
-                    ? format(new Date(order.tanggal_order), 'dd MMMM yyyy', { locale: localeId })
-                    : order.created_at
-                    ? format(new Date(order.created_at), 'dd MMMM yyyy', { locale: localeId })
-                    : '-'}
-                </span>
-              </span>
-
-              <span className="flex items-center gap-1.5 text-xs text-neutral-600">
-                <Clock className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                <span>
-                  Target Selesai: {order.target_selesai
-                    ? format(new Date(order.target_selesai), 'dd MMMM yyyy', { locale: localeId })
-                    : 'Tidak ditentukan'}
-                </span>
-              </span>
-
               {order.user?.name && (
-                <span className="flex items-center gap-1.5 text-xs text-neutral-600">
-                  <UserIcon className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                  <span>Marketing: {order.user.name}</span>
+                <span className="flex items-center gap-1 text-neutral-600">
+                  <UserIcon className="h-3.5 w-3.5 text-neutral-400" />
+                  {order.user.name}
                 </span>
               )}
-
-              <span className="flex items-center gap-1.5 text-xs text-neutral-600">
-                <CheckCircle2 className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                <span>
-                  PIC Desainer:{' '}
-                  {order.desainer_list && order.desainer_list.length > 0 ? (
-                    <strong className="text-emerald-700 font-medium">
-                      {order.desainer_list.map((d: any) => d.name).join(', ')}
-                    </strong>
-                  ) : order.penerima?.name ? (
-                    <strong className="text-emerald-700 font-medium">{order.penerima.name}</strong>
-                  ) : (
-                    <em className="text-amber-600 font-normal">Belum Diterima</em>
-                  )}
-                </span>
-              </span>
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 text-[10px] px-2 bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 font-medium"
-                onClick={() => {
-                  setLinkPendukungInput(order.link_pendukung || '');
-                  setIsLinkPendukungModalOpen(true);
-                }}
-              >
-                <FileText className="h-3 w-3 mr-1" />
-                {order.link_pendukung
-                  ? 'Edit Link Pendukung'
-                  : 'Input Link Pendukung'}
-              </Button>
             </div>
           </div>
         </div>
 
-        {/* Right Side: Badges & Actions */}
-        <div className="flex flex-wrap items-center gap-2 ml-12 lg:ml-0 shrink-0">
-          {order.jenis_order && (
-            <>
-              {order.jenis_order.includes('1') && (
-                <Badge
-                  variant="outline"
-                  className="text-xs font-semibold bg-indigo-50/60 border-indigo-200 text-indigo-700"
-                >
-                  Desain Interior
-                </Badge>
-              )}
-              {order.jenis_order.includes('2') && (
-                <Badge
-                  variant="outline"
-                  className="text-xs font-semibold bg-purple-50/60 border-purple-200 text-purple-700"
-                >
-                  Desain Furniture
-                </Badge>
-              )}
-            </>
-          )}
-
-          {/* <Badge
-            className={cn(
-              'text-xs font-semibold',
-              order.status === 'Selesai'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : order.status === 'Diproses'
-                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            )}
-          >
-            {order.status}
-          </Badge> */}
-
-          <Badge
-            variant="outline"
-            className={cn(
-              'text-xs font-semibold',
-              order.prioritas === '2'
-                ? 'border-rose-300 text-rose-700 bg-rose-50'
-                : 'border-slate-300 text-slate-600 bg-white'
-            )}
-          >
-            {order.prioritas === '2' ? 'Mendesak' : 'Biasa'}
-          </Badge>
-
-          {order.standar_baru && (
-            <Badge
-              variant="outline"
-              className="text-xs font-semibold border-teal-300 text-teal-700 bg-teal-50"
-            >
-              Standar Baru
-            </Badge>
-          )}
-
+        {/* Right Side: Primary Approval Actions */}
+        <div className="flex flex-wrap items-center gap-2 ml-11 sm:ml-0 shrink-0">
           {canCompleteAcceptance && (
             <Button
               size="sm"
               onClick={handleOpenTerimaModal}
               disabled={terimaMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm text-xs h-8 ml-1"
+              className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm text-xs font-semibold"
             >
-              <Check className="h-4 w-4 mr-1.5" />
+              <Check className="h-3.5 w-3.5 mr-1.5" />
               Terima Order Ini
             </Button>
           )}
@@ -590,7 +536,7 @@ export default function OrderDesainDetailPage() {
               variant="outline"
               onClick={handleOpenTerimaModal}
               disabled={terimaMutation.isPending}
-              className="border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 hover:text-indigo-800 shadow-sm text-xs h-8 ml-1 font-medium"
+              className="h-8 border-neutral-200 bg-white text-neutral-700 hover:text-orange-600 hover:border-orange-200 hover:bg-orange-50/50 shadow-xs text-xs font-semibold"
             >
               <Pencil className="h-3.5 w-3.5 mr-1.5" />
               Edit Approval
@@ -599,440 +545,672 @@ export default function OrderDesainDetailPage() {
         </div>
       </div>
 
-      {/* Detail, Catatan & File Brief Banners */}
-      {(order.detail_pekerjaan || order.catatan_pengirim || order.catatan_penerima || order.file_url || order.link_pendukung) && (
-        <div className="space-y-2.5">
-          {order.detail_pekerjaan && (
-            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs text-neutral-700">
-              <span className="font-semibold text-neutral-800">Detail Kebutuhan Desain: </span>
-              {order.detail_pekerjaan}
+      {/* Compact KPI Summary Strip - Dashboard StatsOverview Style */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className={cn('rounded-xl border bg-white p-3 transition-all hover:shadow-sm', orderStatusSummary.border)}>
+          <div className="flex items-center gap-3">
+            <div className={cn('h-9 w-9 rounded-lg flex items-center justify-center shrink-0', orderStatusSummary.bg)}>
+              <Palette className={cn('h-4 w-4', orderStatusSummary.color)} />
             </div>
-          )}
-
-          {order.catatan_pengirim && (
-            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs text-neutral-700">
-              <span className="font-semibold text-neutral-800">Catatan dari Marketing: </span>
-              {order.catatan_pengirim}
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium text-neutral-500 uppercase tracking-wider truncate">
+                Status Order
+              </p>
+              <p className={cn('text-base font-bold leading-tight truncate mt-0.5', orderStatusSummary.color)}>
+                {orderStatusSummary.label}
+              </p>
             </div>
-          )}
+          </div>
+        </div>
 
-          {order.catatan_penerima && (
-            <div className="p-3 bg-blue-50/70 rounded-lg border border-blue-200 text-xs text-blue-800">
-              <span className="font-semibold text-blue-900">Catatan dari Studio: </span>
-              {order.catatan_penerima}
+        <div className="rounded-xl border border-orange-100 bg-white p-3 transition-all hover:shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-orange-50 flex items-center justify-center shrink-0">
+              <Calendar className="h-4 w-4 text-orange-600" />
             </div>
-          )}
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium text-neutral-500 uppercase tracking-wider truncate">
+                Target Selesai
+              </p>
+              <p className="text-base font-bold leading-tight text-orange-600 truncate mt-0.5">
+                {order.target_selesai
+                  ? format(new Date(order.target_selesai), 'dd MMM yyyy', { locale: localeId })
+                  : 'Belum diset'}
+              </p>
+            </div>
+          </div>
+        </div>
 
-          {order.file_url && (
-            <div className="flex items-center justify-between p-3 bg-indigo-50/50 rounded-lg border border-indigo-100 text-xs">
-              <div className="flex items-center gap-2">
-                <Paperclip className="h-4 w-4 text-indigo-600 shrink-0" />
-                <span className="text-slate-700 font-medium">Dokumen Acuan / Brief Klien</span>
-              </div>
-              <a
-                href={order.file_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline inline-flex items-center gap-1"
+        <div className="rounded-xl border border-blue-100 bg-white p-3 transition-all hover:shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+              <Layers className="h-4 w-4 text-blue-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium text-neutral-500 uppercase tracking-wider truncate">
+                Total Progres
+              </p>
+              <p className="text-xl font-bold leading-tight text-blue-600">
+                {historyList.length}
+                <span className="text-xs font-medium text-neutral-400 ml-1">
+                  {latestProgres ? latestProgres.nama_tahap : 'Tahap'}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className={cn('rounded-xl border bg-white p-3 transition-all hover:shadow-sm', revisiSummary.border)}>
+          <div className="flex items-center gap-3">
+            <div className={cn('h-9 w-9 rounded-lg flex items-center justify-center shrink-0', revisiSummary.bg)}>
+              <RefreshCw className={cn('h-4 w-4', revisiSummary.color)} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium text-neutral-500 uppercase tracking-wider truncate">
+                Jumlah Revisi
+              </p>
+              <p className={cn('text-xl font-bold leading-tight', revisiSummary.color)}>
+                {revisionCount}
+                <span className="text-xs font-medium text-neutral-400 ml-1">/ 3 Maks.</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Charge Desain Notification Banner (For Studio) */}
+      {revisionCount >= 2 && (
+        <div
+          className={cn(
+            'rounded-xl border shadow-sm p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+            order.status_charge === 'sudah_diberitahu'
+              ? 'border-purple-200 bg-purple-50/70'
+              : 'border-amber-200 bg-amber-50/80'
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className={cn(
+                'h-8 w-8 rounded-lg flex items-center justify-center shrink-0',
+                order.status_charge === 'sudah_diberitahu'
+                  ? 'bg-purple-100 text-purple-600'
+                  : 'bg-amber-100 text-amber-600'
+              )}
+            >
+              <AlertTriangle className="h-4 w-4" />
+            </div>
+            <div>
+              <h4
+                className={cn(
+                  'text-[13px] font-bold leading-tight',
+                  order.status_charge === 'sudah_diberitahu' ? 'text-purple-900' : 'text-amber-900'
+                )}
               >
-                <Download className="h-3.5 w-3.5" />
-                Unduh Lampiran Brief
-              </a>
-            </div>
-          )}
-
-          {order.link_pendukung && (
-            <div className="flex items-center justify-between p-3 bg-orange-50/60 rounded-lg border border-orange-200 text-xs gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileText className="h-4 w-4 text-orange-600 shrink-0" />
-                <div className="min-w-0">
-                  <span className="text-orange-900 font-semibold mr-2">Link Pendukung:</span>
-                  <span
-                    className="text-orange-800 truncate inline-block align-bottom max-w-[260px] sm:max-w-[480px]"
-                    title={order.link_pendukung}
-                  >
-                    {order.link_pendukung}
-                  </span>
-                </div>
-              </div>
-              <a
-                href={
-                  order.link_pendukung.startsWith('http')
-                    ? order.link_pendukung
-                    : `http://${order.link_pendukung}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-orange-700 hover:text-orange-900 font-semibold hover:underline inline-flex items-center gap-1 shrink-0"
+                {order.status_charge === 'sudah_diberitahu'
+                  ? 'Surat Pemberitahuan Charge Desain Telah Diunggah oleh Marketing'
+                  : `Peringatan: Revisi Desain Telah Mencapai ${revisionCount} Kali`}
+              </h4>
+              <p
+                className={cn(
+                  'text-xs mt-0.5',
+                  order.status_charge === 'sudah_diberitahu' ? 'text-purple-700' : 'text-amber-700'
+                )}
               >
-                Buka Link
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+                {order.status_charge === 'sudah_diberitahu'
+                  ? `Marketing telah mengunggah surat charge desain pada ${order.tanggal_charge_desain ? format(new Date(order.tanggal_charge_desain), 'dd MMM yyyy HH:mm', { locale: localeId }) : '-'}. Studio dapat melanjutkan pengerjaan.`
+                  : 'Jika desain telah mencapai batas maksimal 3x revisi. Harap berkoordinasi dengan Marketing terkait surat charge desain ke klien.'}
+              </p>
             </div>
+          </div>
+
+          {order.status_charge === 'sudah_diberitahu' && order.file_charge_desain_url && (
+            <a
+              href={order.file_charge_desain_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-md border border-purple-200 bg-white text-purple-700 hover:bg-purple-50 transition-colors shadow-xs shrink-0"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Lihat Surat Charge Desain
+            </a>
           )}
         </div>
       )}
 
-      {/* Charge Desain Notification Banner (For Studio) */}
-      {revisionCount >= 2 && (
-        <Card className={cn(
-          "border shadow-sm",
-          order.status_charge === 'sudah_diberitahu'
-            ? "border-purple-200 bg-purple-50/70"
-            : "border-amber-300 bg-amber-50/80"
-        )}>
-          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className={cn(
-                "h-5 w-5 mt-0.5 shrink-0",
-                order.status_charge === 'sudah_diberitahu' ? "text-purple-600" : "text-amber-600"
-              )} />
+      {/* Section 1: Informasi Order Desain & History Progres */}
+      <div className="rounded-xl border border-neutral-200 shadow-sm bg-white overflow-hidden">
+        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+              <Palette className="h-4 w-4 text-orange-600" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-neutral-800 leading-none">
+                Order Desain
+              </h2>
+              <p className="text-[10px] text-neutral-500 mt-0.5">
+                Informasi pesanan desain, penugasan Studio, serta riwayat progres pengerjaan.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs font-semibold border-orange-200 bg-orange-50/60 text-orange-700 hover:bg-orange-100 hover:text-orange-800 shadow-xs"
+              onClick={() => {
+                setLinkPendukungInput(order.link_pendukung || '');
+                setIsLinkPendukungModalOpen(true);
+              }}
+            >
+              <FileText className="h-3.5 w-3.5 mr-1.5" />
+              {order.link_pendukung ? 'Edit Link Pendukung' : 'Input Link Pendukung'}
+            </Button>
+          </div>
+        </div>
+
+        <div className="p-4 space-y-4">
+          {/* Order Information Card - Matching parent-projects/[id] */}
+          <div className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/40 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-200/80 pb-2.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-[13px] text-neutral-900 tracking-wide font-mono">
+                  {order.no_order}
+                </span>
+                {order.jenis_order && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {order.jenis_order.includes('1') && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none bg-orange-50 border-orange-200 text-orange-700"
+                      >
+                        Desain Interior
+                      </Badge>
+                    )}
+                    {order.jenis_order.includes('2') && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none bg-purple-50 border-purple-200 text-purple-700"
+                      >
+                        Desain Furniture
+                      </Badge>
+                    )}
+                  </div>
+                )}
+
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[10px] px-2 py-0 h-5 font-semibold shadow-none',
+                    order.prioritas === '2'
+                      ? 'border-red-200 text-red-700 bg-red-50'
+                      : 'border-neutral-200 text-neutral-600 bg-white'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'w-1.5 h-1.5 rounded-full mr-1',
+                      order.prioritas === '2' ? 'bg-red-500' : 'bg-neutral-400'
+                    )}
+                  />
+                  {order.prioritas === '2' ? 'Mendesak' : 'Biasa'}
+                </Badge>
+
+                {order.standar_baru && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none border-teal-200 text-teal-700 bg-teal-50"
+                  >
+                    Standar Baru: Ya
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-0.5">
               <div>
-                <h4 className={cn(
-                  "text-sm font-bold",
-                  order.status_charge === 'sudah_diberitahu' ? "text-purple-900" : "text-amber-900"
-                )}>
-                  {order.status_charge === 'sudah_diberitahu'
-                    ? 'Surat Pemberitahuan Charge Desain Telah Diunggah oleh Marketing'
-                    : `Peringatan: Revisi Desain Telah Mencapai ${revisionCount} Kali`}
-                </h4>
-                <p className={cn(
-                  "text-xs mt-0.5",
-                  order.status_charge === 'sudah_diberitahu' ? "text-purple-700" : "text-amber-700"
-                )}>
-                  {order.status_charge === 'sudah_diberitahu'
-                    ? `Marketing telah mengunggah surat charge desain pada ${order.tanggal_charge_desain ? format(new Date(order.tanggal_charge_desain), 'dd MMM yyyy HH:mm', { locale: localeId }) : '-'}. Studio dapat melanjutkan pengerjaan.`
-                    : 'Jika desain telah mencapai batas maksimal 3x revisi. Harap berkoordinasi dengan Marketing terkait surat charge desain ke klien.'}
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  Tanggal Diterima
+                </p>
+                <p className="font-semibold text-neutral-800 text-xs mt-1">
+                  {order.tanggal_diterima
+                    ? format(new Date(order.tanggal_diterima), 'dd MMMM yyyy', { locale: localeId })
+                    : 'Belum diterima'}
                 </p>
               </div>
-            </div>
-
-            {order.status_charge === 'sudah_diberitahu' && order.file_charge_desain_url && (
-              <a
-                href={order.file_charge_desain_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-purple-300 bg-white text-purple-700 hover:bg-purple-100 transition-colors shadow-sm shrink-0"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Lihat Surat Charge Desain
-              </a>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Bottom Section: Tabel History Progres Desain */}
-      <Card className="border-slate-200 shadow-sm bg-white overflow-hidden">
-        <CardHeader className="bg-slate-50/70 border-b border-slate-100 py-3.5 px-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-indigo-600" />
+            
               <div>
-                <CardTitle className="text-base font-bold text-slate-800">
-                  History Progres Desain
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Rekam jejak setiap progres desain dan catatan revisi PDF dari klien/marketing.
-                </CardDescription>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  PIC Desainer
+                </p>
+                <p className="font-semibold text-neutral-800 text-xs mt-1">
+                  {order.desainer_list && order.desainer_list.length > 0 ? (
+                    <span className="text-blue-700 inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                      {order.desainer_list.map((d: any) => d.name).join(', ')}
+                    </span>
+                  ) : order.penerima?.name ? (
+                    <span className="text-blue-700 inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                      {order.penerima.name}
+                    </span>
+                  ) : (
+                    <span className="text-amber-600 italic font-medium">Menunggu Penerimaan Studio</span>
+                  )}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  File Acuan / Brief Klien
+                </p>
+                {order.file_url ? (
+                  <a
+                    href={order.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs text-orange-600 hover:text-orange-700 font-semibold mt-1 hover:underline"
+                  >
+                    <Paperclip className="h-3.5 w-3.5" />
+                    Unduh Lampiran Brief
+                  </a>
+                ) : (
+                  <p className="text-xs text-neutral-400 italic mt-1">Tidak ada file lampiran</p>
+                )}
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  Link Pendukung
+                </p>
+                {order.link_pendukung ? (
+                  <a
+                    href={
+                      order.link_pendukung.startsWith('http')
+                        ? order.link_pendukung
+                        : `http://${order.link_pendukung}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs text-orange-600 hover:text-orange-700 font-semibold mt-1 hover:underline max-w-full"
+                    title={order.link_pendukung}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Buka Link Pendukung</span>
+                  </a>
+                ) : (
+                  <p className="text-xs text-neutral-400 italic mt-1">Belum ada link pendukung</p>
+                )}
               </div>
             </div>
 
-            {/* Button Simpan Progres (Opens Modal) */}
-            <span title={tambahDataDisabledReason}>
-              <Button
-                size="sm"
-                onClick={() => setIsUploadProgresOpen(true)}
-                disabled={isTambahDataDisabled}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                Tambah Data
-              </Button>
-            </span>
+            {order.detail_pekerjaan && (
+              <div className="text-xs text-neutral-600 pt-2.5 border-t border-neutral-200/70">
+                <span className="font-semibold text-neutral-800">Detail Kebutuhan Desain: </span>
+                {order.detail_pekerjaan}
+              </div>
+            )}
+
+            {order.catatan_pengirim && (
+              <div className="text-xs text-neutral-600">
+                <span className="font-semibold text-neutral-800">Catatan dari Marketing: </span>
+                {order.catatan_pengirim}
+              </div>
+            )}
+
+            {order.catatan_penerima && (
+              <div className="text-xs text-blue-800 bg-blue-50/70 p-2.5 rounded-lg border border-blue-200">
+                <span className="font-semibold">Catatan dari Studio: </span>
+                {order.catatan_penerima}
+              </div>
+            )}
           </div>
-        </CardHeader>
 
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-slate-50/50">
-                <TableRow className="border-b border-slate-200">
-                  <TableHead className="w-[50px] text-center font-bold text-slate-700 text-xs">No</TableHead>
-                  <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tahap</TableHead>
-                  <TableHead className="min-w-[170px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
-                  <TableHead className="min-w-[100px] text-center font-bold text-slate-700 text-xs">File Desain</TableHead>
-                  <TableHead className="min-w-[110px] font-bold text-slate-700 text-xs">Lama Review</TableHead>
-                  <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Status Approval</TableHead>
-                  <TableHead className="min-w-[190px] font-bold text-slate-700 text-xs">Berkas Bukti (Revisi / ACC)</TableHead>
-                  <TableHead className="min-w-[180px] font-bold text-slate-700 text-xs">Keterangan</TableHead>
-                  <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Pengunggah</TableHead>
-                  <TableHead className="w-[80px] text-center font-bold text-slate-700 text-xs">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {historyList.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={10} className="text-center py-10 text-slate-400 text-xs">
-                      Belum ada history progres desain.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  historyList.map((item, idx) => (
-                    <TableRow key={item.id} className="border-b border-slate-100 hover:bg-slate-50/60 transition-colors text-xs">
-                      <TableCell className="text-center font-medium text-slate-500">{idx + 1}</TableCell>
+          {/* Riwayat Progres Desain Section - Matching parent-projects/[id] */}
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-[11px] font-bold text-neutral-600 uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-orange-600" />
+                  History Progres Desain ({historyList.length})
+                </h4>
+                <p className="text-[11px] text-neutral-400 mt-0.5">
+                  Rekam jejak setiap progres desain dan catatan revisi PDF dari klien/marketing.
+                </p>
+              </div>
 
-                      {/* Tahap */}
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "font-bold text-xs",
-                            item.tahap === 1
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-blue-50 text-blue-700 border-blue-200"
-                          )}
+              {/* Button Simpan Progres (Opens Modal) */}
+              <span title={tambahDataDisabledReason} className="shrink-0 self-start sm:self-auto">
+                <Button
+                  size="sm"
+                  onClick={() => setIsUploadProgresOpen(true)}
+                  disabled={isTambahDataDisabled}
+                  className="h-8 bg-orange-600 hover:bg-orange-700 text-white shadow-sm text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1.5" />
+                  Tambah Data
+                </Button>
+              </span>
+            </div>
+
+            <div className="border border-neutral-200 rounded-xl overflow-hidden bg-white">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-neutral-50/60">
+                    <TableRow className="border-b border-neutral-100 hover:bg-transparent">
+                      <TableHead className="w-[48px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 first:pl-4">
+                        No
+                      </TableHead>
+                      <TableHead className="min-w-[125px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Tahap
+                      </TableHead>
+                      <TableHead className="min-w-[165px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Periode Pengerjaan
+                      </TableHead>
+                      <TableHead className="min-w-[100px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        File Desain
+                      </TableHead>
+                      <TableHead className="min-w-[105px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Lama Review
+                      </TableHead>
+                      <TableHead className="min-w-[135px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Status Approval
+                      </TableHead>
+                      <TableHead className="min-w-[180px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Berkas Bukti (Revisi / ACC)
+                      </TableHead>
+                      <TableHead className="min-w-[180px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Keterangan
+                      </TableHead>
+                      <TableHead className="min-w-[115px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Pengunggah
+                      </TableHead>
+                      <TableHead className="w-[80px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 last:pr-4">
+                        Aksi
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {historyList.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={10} className="text-center py-8 text-xs text-neutral-400">
+                          Belum ada history progres desain.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      historyList.map((item, idx) => (
+                        <TableRow
+                          key={item.id}
+                          className="border-b border-neutral-100 hover:bg-orange-50/30 transition-colors text-xs"
                         >
-                          {item.nama_tahap}
-                        </Badge>
-                      </TableCell>
+                          <TableCell className="py-2.5 first:pl-4 text-center font-medium text-neutral-400">
+                            {idx + 1}
+                          </TableCell>
 
-                      {/* Periode */}
-                      <TableCell className="text-slate-600 whitespace-nowrap">
-                        {(() => {
-                          const lamaPengerjaan =
-                            item.tanggal_mulai && item.tanggal_selesai
-                              ? Math.max(
-                                  0,
-                                  Math.round(
-                                    (new Date(`${item.tanggal_selesai.substring(0, 10)}T00:00:00Z`).getTime() -
-                                      new Date(`${item.tanggal_mulai.substring(0, 10)}T00:00:00Z`).getTime()) /
-                                      (1000 * 60 * 60 * 24)
-                                  )
+                          {/* Tahap */}
+                          <TableCell className="py-2.5">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-[10px] px-2 py-0 h-5 font-semibold shadow-none border',
+                                item.tahap === 1
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-blue-50 text-blue-700 border-blue-200'
+                              )}
+                            >
+                              {item.nama_tahap}
+                            </Badge>
+                          </TableCell>
+
+                          {/* Periode */}
+                          <TableCell className="py-2.5 text-neutral-600 whitespace-nowrap">
+                            {(() => {
+                              const lamaPengerjaan =
+                                item.tanggal_mulai && item.tanggal_selesai
+                                  ? Math.max(
+                                      0,
+                                      Math.round(
+                                        (new Date(`${item.tanggal_selesai.substring(0, 10)}T00:00:00Z`).getTime() -
+                                          new Date(`${item.tanggal_mulai.substring(0, 10)}T00:00:00Z`).getTime()) /
+                                          (1000 * 60 * 60 * 24)
+                                      )
+                                    )
+                                  : null;
+
+                              return (
+                                <div className="space-y-0.5">
+                                  <p>
+                                    {item.tanggal_mulai ? format(new Date(item.tanggal_mulai), 'dd/MM/yyyy') : '-'}
+                                    {' s/d '}
+                                    {item.tanggal_selesai ? format(new Date(item.tanggal_selesai), 'dd/MM/yyyy') : '-'}
+                                  </p>
+                                  {lamaPengerjaan !== null && (
+                                    <p className="text-[11px] text-neutral-500 inline-flex items-center gap-1 font-medium">
+                                      <Clock className="h-3 w-3 text-neutral-400 shrink-0" />
+                                      <span>{lamaPengerjaan} Hari</span>
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </TableCell>
+
+                          {/* File Desain */}
+                          <TableCell className="py-2.5 text-center">
+                            {item.upload_file_url ? (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                title="Lihat File Desain"
+                                asChild
+                              >
+                                <a
+                                  href={item.upload_file_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </a>
+                              </Button>
+                            ) : (
+                              <span className="text-neutral-400 italic">-</span>
+                            )}
+                          </TableCell>
+
+                          {/* Lama Review */}
+                          <TableCell className="py-2.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-neutral-100 text-neutral-700 whitespace-nowrap">
+                              <Clock className="h-3 w-3 text-neutral-400" />
+                              {item.lama_hari_review ?? 0} Hari
+                            </span>
+                          </TableCell>
+
+                          {/* Status Approval */}
+                          <TableCell className="py-2.5">
+                            {item.status_approval === 'acc' ? (
+                              <div className="space-y-1">
+                                <Badge
+                                  variant="outline"
+                                  className="bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold text-[10px] px-2 py-0 h-5 shadow-none w-fit whitespace-nowrap"
+                                >
+                                  <span className="w-1.5 h-1.5 rounded-full mr-1 bg-emerald-500" />
+                                  ACC
+                                </Badge>
+                                {item.tanggal_approval && (
+                                  <p className="text-[10px] text-neutral-500 flex items-center gap-1 whitespace-nowrap">
+                                    <Calendar className="h-3 w-3 text-emerald-600 shrink-0" />
+                                    <span>{format(new Date(item.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
+                                  </p>
+                                )}
+                              </div>
+                            ) : item.status_approval === 'revisi' ? (
+                              <div className="space-y-1">
+                                <Badge
+                                  variant="outline"
+                                  className="bg-rose-50 text-rose-700 border-rose-200 font-semibold text-[10px] px-2 py-0 h-5 shadow-none w-fit whitespace-nowrap"
+                                >
+                                  <span className="w-1.5 h-1.5 rounded-full mr-1 bg-rose-500" />
+                                  Revisi
+                                </Badge>
+                                {item.tanggal_approval && (
+                                  <p className="text-[10px] text-neutral-500 flex items-center gap-1 whitespace-nowrap">
+                                    <Calendar className="h-3 w-3 text-rose-500 shrink-0" />
+                                    <span>{format(new Date(item.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="bg-amber-50 text-amber-700 border-amber-200 font-semibold text-[10px] px-2 py-0 h-5 shadow-none w-fit whitespace-nowrap"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full mr-1 bg-amber-500" />
+                                Sedang di Review
+                              </Badge>
+                            )}
+                          </TableCell>
+
+                          {/* Berkas Bukti (Revisi / ACC) */}
+                          <TableCell className="py-2.5">
+                            <div className="space-y-1">
+                              {item.status_approval === 'acc' ? (
+                                item.file_acc_url ? (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <a
+                                      href={item.file_acc_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline text-xs"
+                                    >
+                                      <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                      Lihat File ACC
+                                    </a>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 text-[10px] px-1.5 text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100"
+                                      onClick={() => handleOpenApprovalModal(item)}
+                                      title="Ubah Berkas / Keputusan"
+                                    >
+                                      Ubah
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-[11px] px-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50 bg-white"
+                                    onClick={() => handleOpenApprovalModal(item)}
+                                  >
+                                    <Upload className="h-3 w-3 mr-1" />
+                                    Upload File ACC
+                                  </Button>
                                 )
-                              : null;
-
-                          return (
-                            <div className="space-y-0.5">
-                              <p>
-                                {item.tanggal_mulai ? format(new Date(item.tanggal_mulai), 'dd/MM/yyyy') : '-'}
-                                {' s/d '}
-                                {item.tanggal_selesai ? format(new Date(item.tanggal_selesai), 'dd/MM/yyyy') : '-'}
-                              </p>
-                              {lamaPengerjaan !== null && (
-                                <p className="text-[11px] text-slate-500 inline-flex items-center gap-1 font-medium">
-                                  <Clock className="h-3 w-3 text-slate-400 shrink-0" />
-                                  <span>{lamaPengerjaan} Hari</span>
-                                </p>
+                              ) : item.status_approval === 'revisi' ? (
+                                item.file_revisi_url ? (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <a
+                                      href={item.file_revisi_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline text-xs"
+                                    >
+                                      <FileText className="h-3.5 w-3.5 text-rose-600" />
+                                      Lihat PDF Revisi
+                                    </a>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 text-[10px] px-1.5 text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100"
+                                      onClick={() => handleOpenApprovalModal(item)}
+                                      title="Ubah Berkas / Keputusan"
+                                    >
+                                      Ubah
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50 bg-white"
+                                    onClick={() => handleOpenApprovalModal(item)}
+                                  >
+                                    <Upload className="h-3 w-3 mr-1" />
+                                    Upload PDF Revisi
+                                  </Button>
+                                )
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 text-[11px] px-2.5 font-medium text-amber-700 border-amber-200 hover:bg-amber-50 bg-white"
+                                  onClick={() => handleOpenApprovalModal(item)}
+                                >
+                                  <FileCheck className="h-3 w-3 mr-1" />
+                                  Review Progres
+                                </Button>
                               )}
                             </div>
-                          );
-                        })()}
-                      </TableCell>
+                          </TableCell>
 
-                      {/* File Desain */}
-                      <TableCell className="text-center">
-                        {item.upload_file_url ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
-                            title="Lihat File Desain"
-                            asChild
-                          >
-                            <a
-                              href={item.upload_file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </a>
-                          </Button>
-                        ) : (
-                          <span className="text-slate-400 italic">-</span>
-                        )}
-                      </TableCell>
+                          {/* Keterangan */}
+                          <TableCell className="py-2.5 max-w-[220px] text-neutral-700 whitespace-normal">
+                            <div className="space-y-1">
+                              {item.keterangan ? (
+                                <p className="line-clamp-2" title={item.keterangan}>
+                                  {item.keterangan}
+                                </p>
+                              ) : (
+                                <span className="text-neutral-400 italic">-</span>
+                              )}
+                              {item.catatan_approval && (
+                                <div className="text-[11px] text-neutral-600 bg-neutral-50 p-1.5 rounded border border-neutral-200">
+                                  <span className="font-semibold text-neutral-700">Catatan Review:</span>{' '}
+                                  {item.catatan_approval}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
 
-                      {/* Lama Review */}
-                      <TableCell>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
-                          <Clock className="h-3 w-3 text-slate-500" />
-                          <span>{item.lama_hari_review ?? 0} Hari</span>
-                        </div>
-                      </TableCell>
+                          {/* Pengunggah */}
+                          <TableCell className="py-2.5 text-neutral-700 font-medium">
+                            {item.user?.name || '-'}
+                          </TableCell>
 
-                      {/* Status Approval */}
-                      <TableCell>
-                        {item.status_approval === 'acc' ? (
-                          <div className="space-y-1">
-                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                              ACC
-                            </Badge>
-                            {item.tanggal_approval && (
-                              <p className="text-[11px] text-slate-500 flex items-center gap-1 whitespace-nowrap">
-                                <Calendar className="h-3 w-3 text-emerald-600 shrink-0" />
-                                <span>{format(new Date(item.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
-                              </p>
-                            )}
-                          </div>
-                        ) : item.status_approval === 'revisi' ? (
-                          <div className="space-y-1">
-                            <Badge className="bg-rose-50 text-rose-700 border-rose-300 font-semibold text-xs flex items-center gap-1 w-fit whitespace-nowrap">
-                              <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
-                              Revisi
-                            </Badge>
-                            {item.tanggal_approval && (
-                              <p className="text-[11px] text-slate-500 flex items-center gap-1 whitespace-nowrap">
-                                <Calendar className="h-3 w-3 text-rose-500 shrink-0" />
-                                <span>{format(new Date(item.tanggal_approval), 'dd MMM yyyy', { locale: localeId })}</span>
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 font-medium text-xs flex items-center gap-1 w-fit whitespace-nowrap">
-                            <Clock className="h-3.5 w-3.5 text-amber-600" />
-                            Sedang di Review
-                          </Badge>
-                        )}
-                      </TableCell>
-
-                      {/* Berkas Bukti (Revisi / ACC) */}
-                      <TableCell>
-                        <div className="space-y-1">
-                          {item.status_approval === 'acc' ? (
-                            item.file_acc_url ? (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <a
-                                  href={item.file_acc_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold hover:underline text-xs"
-                                >
-                                  <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
-                                  Lihat File ACC
-                                </a>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
-                                  onClick={() => handleOpenApprovalModal(item)}
-                                  title="Ubah Berkas / Keputusan"
-                                >
-                                  Ubah
-                                </Button>
-                              </div>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-[11px] px-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                                onClick={() => handleOpenApprovalModal(item)}
-                              >
-                                <Upload className="h-3 w-3 mr-1" />
-                                Upload File ACC
-                              </Button>
-                            )
-                          ) : item.status_approval === 'revisi' ? (
-                            item.file_revisi_url ? (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <a
-                                  href={item.file_revisi_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 font-semibold hover:underline text-xs"
-                                >
-                                  <FileText className="h-3.5 w-3.5 text-rose-600" />
-                                  Lihat PDF Revisi
-                                </a>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 text-[10px] px-1.5 text-slate-500 hover:text-slate-800"
-                                  onClick={() => handleOpenApprovalModal(item)}
-                                  title="Ubah Berkas / Keputusan"
-                                >
-                                  Ubah
-                                </Button>
-                              </div>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-[11px] px-2 text-rose-600 border-rose-200 hover:bg-rose-50"
-                                onClick={() => handleOpenApprovalModal(item)}
-                              >
-                                <Upload className="h-3 w-3 mr-1" />
-                                Upload PDF Revisi
-                              </Button>
-                            )
-                          ) : (
+                          {/* Kolom Aksi */}
+                          <TableCell className="py-2.5 last:pr-4 text-center">
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-7 text-[11px] px-2.5 font-medium text-amber-700 border-amber-300 hover:bg-amber-50"
-                              onClick={() => handleOpenApprovalModal(item)}
+                              className="h-7 text-xs px-2.5 text-neutral-700 border-neutral-200 bg-white hover:bg-orange-50/50 hover:text-orange-600 hover:border-orange-200 transition-colors"
+                              onClick={() => handleOpenEditModal(item)}
                             >
-                              <FileCheck className="h-3 w-3 mr-1" />
-                              Review Progres
+                              <Pencil className="h-3 w-3 mr-1" />
+                              Edit
                             </Button>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Keterangan */}
-                      <TableCell className="max-w-[220px] text-slate-700">
-                        <div className="space-y-1">
-                          {item.keterangan ? (
-                            <p className="line-clamp-2" title={item.keterangan}>
-                              {item.keterangan}
-                            </p>
-                          ) : (
-                            <span className="text-slate-400 italic">-</span>
-                          )}
-                          {item.catatan_approval && (
-                            <div className="text-[11px] text-slate-500 bg-slate-50 p-1.5 rounded border border-slate-150">
-                              <span className="font-semibold text-slate-700">Catatan Review:</span> {item.catatan_approval}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Pengunggah */}
-                      <TableCell className="text-slate-700 font-medium">
-                        {item.user?.name || '-'}
-                      </TableCell>
-
-                      {/* Kolom Aksi */}
-                      <TableCell className="text-center">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs px-2.5 text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-200 transition-colors"
-                          onClick={() => handleOpenEditModal(item)}
-                        >
-                          <Pencil className="h-3 w-3 mr-1" />
-                          Edit
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Modal: Form Upload Progres Desain */}
       <Dialog open={isUploadProgresOpen} onOpenChange={setIsUploadProgresOpen}>
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <Upload className="h-5 w-5 text-indigo-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-neutral-900">
+              <Upload className="h-4 w-4 text-orange-600" />
               Upload Progres Desain - {nextNamaTahap}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs text-neutral-500">
               Inputkan progres pengerjaan desain.
             </DialogDescription>
           </DialogHeader>
@@ -1040,9 +1218,9 @@ export default function OrderDesainDetailPage() {
           <div className="space-y-4 py-2 text-sm">
             {/* Automatic Tahap Information */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-700">Tahap Pengerjaan (Otomatis)</Label>
-              <div className="flex items-center gap-2 p-2.5 bg-slate-100 rounded-md border border-slate-200 text-sm font-semibold text-slate-800">
-                <span className="h-2 w-2 rounded-full bg-indigo-600"></span>
+              <Label className="text-xs font-semibold text-neutral-700">Tahap Pengerjaan (Otomatis)</Label>
+              <div className="flex items-center gap-2 p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 text-sm font-semibold text-neutral-800">
+                <span className="h-2 w-2 rounded-full bg-orange-600"></span>
                 Tahap {nextTahap} - {nextNamaTahap}
               </div>
             </div>
@@ -1123,7 +1301,7 @@ export default function OrderDesainDetailPage() {
               Batal
             </Button>
             <Button
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="bg-orange-600 hover:bg-orange-700 text-white"
               onClick={() => {
                 if (!progresTglMulai) {
                   toast.error('Tanggal mulai pengerjaan wajib diisi');
@@ -1166,25 +1344,25 @@ export default function OrderDesainDetailPage() {
       >
         <DialogContent className="sm:max-w-[540px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <FileCheck className="h-5 w-5 text-indigo-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-neutral-900">
+              <FileCheck className="h-4 w-4 text-orange-600" />
               Review & Approval Progres - {approvalModalProgres?.nama_tahap}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs text-neutral-500">
               Tentukan status review progres desain ini apakah Revisi atau ACC (Disetujui).
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-sm">
             {/* Info Tahap & Tanggal Selesai */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
+            <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg space-y-1 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Tahap:</span>
-                <span className="font-semibold text-slate-800">{approvalModalProgres?.nama_tahap}</span>
+                <span className="text-neutral-500">Tahap:</span>
+                <span className="font-semibold text-neutral-800">{approvalModalProgres?.nama_tahap}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Tanggal Selesai:</span>
-                <span className="font-medium text-slate-700">
+                <span className="text-neutral-500">Tanggal Selesai:</span>
+                <span className="font-medium text-neutral-700">
                   {approvalModalProgres?.tanggal_selesai
                     ? format(new Date(`${approvalModalProgres.tanggal_selesai.substring(0, 10)}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
                     : approvalModalProgres?.created_at
@@ -1193,8 +1371,8 @@ export default function OrderDesainDetailPage() {
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Lama Waktu Review:</span>
-                <span className="font-semibold text-indigo-600">
+                <span className="text-neutral-500">Lama Waktu Review:</span>
+                <span className="font-semibold text-orange-600">
                   {previewLamaReview} Hari
                 </span>
               </div>
@@ -1504,11 +1682,11 @@ export default function OrderDesainDetailPage() {
       >
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <Pencil className="h-5 w-5 text-indigo-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-neutral-900">
+              <Pencil className="h-4 w-4 text-orange-600" />
               Edit Progres Desain - {editModalProgres?.nama_tahap}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs text-neutral-500">
               Perbarui tanggal pengerjaan, file hasil desain, atau keterangan progres.
             </DialogDescription>
           </DialogHeader>
@@ -1516,9 +1694,9 @@ export default function OrderDesainDetailPage() {
           <div className="space-y-4 py-2 text-sm">
             {/* Tahap Info */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-700">Tahap Pengerjaan</Label>
-              <div className="flex items-center gap-2 p-2.5 bg-slate-100 rounded-md border border-slate-200 text-sm font-semibold text-slate-800">
-                <span className="h-2 w-2 rounded-full bg-indigo-600"></span>
+              <Label className="text-xs font-semibold text-neutral-700">Tahap Pengerjaan</Label>
+              <div className="flex items-center gap-2 p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 text-sm font-semibold text-neutral-800">
+                <span className="h-2 w-2 rounded-full bg-orange-600"></span>
                 Tahap {editModalProgres?.tahap} ({editModalProgres?.nama_tahap})
               </div>
             </div>
@@ -1561,7 +1739,7 @@ export default function OrderDesainDetailPage() {
                     href={editModalProgres.upload_file_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-indigo-600 hover:underline font-semibold inline-flex items-center gap-1"
+                    className="text-orange-600 hover:underline font-semibold inline-flex items-center gap-1"
                   >
                     <Eye className="h-3.5 w-3.5" /> Lihat file yang ada
                   </a>
@@ -1605,7 +1783,7 @@ export default function OrderDesainDetailPage() {
             </Button>
             <Button
               type="button"
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="bg-orange-600 hover:bg-orange-700 text-white"
               onClick={() => updateProgresMutation.mutate()}
               disabled={updateProgresMutation.isPending}
             >
@@ -1706,7 +1884,7 @@ export default function OrderDesainDetailPage() {
                             <Badge
                               key={id}
                               variant="secondary"
-                              className="bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 text-xs px-2 py-0.5 flex items-center gap-1"
+                              className="bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 text-xs px-2 py-0.5 flex items-center gap-1"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setTerimaPicDesainer((prev) => prev.filter((dId) => dId !== id));
@@ -1745,8 +1923,8 @@ export default function OrderDesainDetailPage() {
                             >
                               <div
                                 className={cn(
-                                  "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-indigo-600",
-                                  isSelected ? "bg-indigo-600 text-white" : "opacity-50 [&_svg]:invisible"
+                                  "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-orange-600",
+                                  isSelected ? "bg-orange-600 text-white" : "opacity-50 [&_svg]:invisible"
                                 )}
                               >
                                 <Check className="h-3.5 w-3.5" />
