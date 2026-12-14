@@ -196,12 +196,12 @@ export default function ParentProjectDetailPage() {
   const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
   const [approvalCatatan, setApprovalCatatan] = React.useState('');
 
-  const approvalMinDate = approvalModalProgres?.tanggal_submit ?? (
-    approvalModalProgres?.created_at
+  const approvalMinDate =
+    approvalModalProgres?.tanggal_selesai?.substring(0, 10) ??
+    (approvalModalProgres?.created_at
       ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
           .format(new Date(approvalModalProgres.created_at))
-      : undefined
-  );
+      : undefined);
 
   const previewLamaReview = React.useMemo(() => {
     if (!approvalModalProgres) return 0;
@@ -236,7 +236,7 @@ export default function ParentProjectDetailPage() {
         throw new Error(`${labelTanggal} wajib diisi`);
       }
       if (approvalMinDate && approvalTanggal < approvalMinDate) {
-        throw new Error(`${labelTanggal} tidak boleh lebih awal dari tanggal submit`);
+        throw new Error(`${labelTanggal} tidak boleh lebih awal dari tanggal selesai`);
       }
       if (approvalDecision === 'revisi' && !approvalModalProgres.file_revisi && !approvalFile) {
         throw new Error('File PDF catatan revisi wajib diunggah');
@@ -1126,9 +1126,6 @@ export default function ParentProjectDetailPage() {
                             <TableHead className="min-w-[115px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                               File Desain
                             </TableHead>
-                            <TableHead className="min-w-[125px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                              Tanggal Submit
-                            </TableHead>
                             <TableHead className="min-w-[105px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                               Lama Review
                             </TableHead>
@@ -1149,7 +1146,7 @@ export default function ParentProjectDetailPage() {
                         <TableBody>
                           {!orderDesain.progres || orderDesain.progres.length === 0 ? (
                             <TableRow className="hover:bg-transparent">
-                              <TableCell colSpan={10} className="text-center py-8 text-xs text-neutral-400">
+                              <TableCell colSpan={9} className="text-center py-8 text-xs text-neutral-400">
                                 Belum ada progres desain yang diunggah oleh tim Studio.
                               </TableCell>
                             </TableRow>
@@ -1180,9 +1177,35 @@ export default function ParentProjectDetailPage() {
 
                                 {/* Periode Pengerjaan */}
                                 <TableCell className="py-2.5 text-neutral-600 whitespace-nowrap">
-                                  {p.tanggal_mulai ? format(new Date(p.tanggal_mulai), 'dd/MM/yyyy') : '-'}
-                                  {' s/d '}
-                                  {p.tanggal_selesai ? format(new Date(p.tanggal_selesai), 'dd/MM/yyyy') : '-'}
+                                  {(() => {
+                                    const lamaPengerjaan =
+                                      p.tanggal_mulai && p.tanggal_selesai
+                                        ? Math.max(
+                                            0,
+                                            Math.round(
+                                              (new Date(`${p.tanggal_selesai.substring(0, 10)}T00:00:00Z`).getTime() -
+                                                new Date(`${p.tanggal_mulai.substring(0, 10)}T00:00:00Z`).getTime()) /
+                                                (1000 * 60 * 60 * 24)
+                                            )
+                                          )
+                                        : null;
+
+                                    return (
+                                      <div className="space-y-0.5">
+                                        <p>
+                                          {p.tanggal_mulai ? format(new Date(p.tanggal_mulai), 'dd/MM/yyyy') : '-'}
+                                          {' s/d '}
+                                          {p.tanggal_selesai ? format(new Date(p.tanggal_selesai), 'dd/MM/yyyy') : '-'}
+                                        </p>
+                                        {lamaPengerjaan !== null && (
+                                          <p className="text-[11px] text-neutral-500 inline-flex items-center gap-1 font-medium">
+                                            <Clock className="h-3 w-3 text-neutral-400 shrink-0" />
+                                            <span>{lamaPengerjaan} Hari</span>
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
                                 </TableCell>
 
                                 {/* File Desain */}
@@ -1199,26 +1222,6 @@ export default function ParentProjectDetailPage() {
                                     </a>
                                   ) : (
                                     <span className="text-neutral-400 italic">Tidak ada file</span>
-                                  )}
-                                </TableCell>
-
-                                {/* Tanggal Submit */}
-                                <TableCell className="py-2.5 text-neutral-600 whitespace-nowrap">
-                                  {p.tanggal_submit ? (
-                                    <span className="font-medium text-neutral-700">
-                                      {format(new Date(`${p.tanggal_submit}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}
-                                    </span>
-                                  ) : p.created_at ? (
-                                    <div className="space-y-0.5">
-                                      <p className="font-medium text-neutral-700">
-                                        {format(new Date(p.created_at), 'dd MMM yyyy', { locale: localeId })}
-                                      </p>
-                                      <p className="text-[10px] text-neutral-400">
-                                        {format(new Date(p.created_at), 'HH:mm')} WIB
-                                      </p>
-                                    </div>
-                                  ) : (
-                                    <span className="text-neutral-300">-</span>
                                   )}
                                 </TableCell>
 
@@ -2519,17 +2522,17 @@ export default function ParentProjectDetailPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-sm">
-            {/* Info Tahap & Tanggal Submit */}
+            {/* Info Tahap & Tanggal Selesai */}
             <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg space-y-1 text-xs">
               <div className="flex justify-between items-center">
                 <span className="text-neutral-500">Tahap:</span>
                 <span className="font-semibold text-neutral-800">{approvalModalProgres?.nama_tahap}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-neutral-500">Tanggal Submit:</span>
+                <span className="text-neutral-500">Tanggal Selesai:</span>
                 <span className="font-medium text-neutral-700">
-                  {approvalModalProgres?.tanggal_submit
-                    ? format(new Date(`${approvalModalProgres.tanggal_submit}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
+                  {approvalModalProgres?.tanggal_selesai
+                    ? format(new Date(`${approvalModalProgres.tanggal_selesai.substring(0, 10)}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
                     : approvalModalProgres?.created_at
                     ? format(new Date(approvalModalProgres.created_at), 'dd MMMM yyyy HH:mm', { locale: localeId }) + ' WIB'
                     : '-'}
@@ -2633,7 +2636,7 @@ export default function ParentProjectDetailPage() {
                   ? 'Tanggal diterimanya catatan revisi dari klien/marketing.'
                   : 'Tanggal desain disetujui (ACC) oleh klien.'}
                 {approvalMinDate && (
-                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(`${approvalMinDate}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}).</>
+                  <> Tidak boleh lebih awal dari tanggal selesai ({format(new Date(`${approvalMinDate}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}).</>
                 )}
               </p>
             </div>
@@ -2761,7 +2764,7 @@ export default function ParentProjectDetailPage() {
                 }
                 if (approvalMinDate && approvalTanggal < approvalMinDate) {
                   toast.error(
-                    `${labelTanggal} tidak boleh lebih awal dari tanggal submit (${format(
+                    `${labelTanggal} tidak boleh lebih awal dari tanggal selesai (${format(
                       new Date(`${approvalMinDate}T00:00:00`),
                       'dd MMM yyyy',
                       { locale: localeId }
