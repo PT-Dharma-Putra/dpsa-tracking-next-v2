@@ -32,6 +32,7 @@ import {
   Users,
   ExternalLink,
   Loader2,
+  Eye,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -92,7 +93,7 @@ export default function OrderDesainDetailPage() {
   const [isUploadProgresOpen, setIsUploadProgresOpen] = React.useState(false);
   const [progresTglMulai, setProgresTglMulai] = React.useState('');
   const [progresTglSelesai, setProgresTglSelesai] = React.useState('');
-  const [progresFile, setProgresFile] = React.useState<File | null>(null);
+  const [progresFile, setProgresFile] = React.useState('');
   const [progresKeterangan, setProgresKeterangan] = React.useState('');
 
   // Review & Approval Progres Modal State
@@ -141,7 +142,7 @@ export default function OrderDesainDetailPage() {
   const [editModalProgres, setEditModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
   const [editTglMulai, setEditTglMulai] = React.useState('');
   const [editTglSelesai, setEditTglSelesai] = React.useState('');
-  const [editFile, setEditFile] = React.useState<File | null>(null);
+  const [editFile, setEditFile] = React.useState('');
   const [editKeterangan, setEditKeterangan] = React.useState('');
 
   // Query Designers
@@ -231,13 +232,17 @@ export default function OrderDesainDetailPage() {
       if (!progresTglSelesai) {
         throw new Error('Tanggal selesai pengerjaan wajib diisi');
       }
-      if (!progresFile) {
-        throw new Error('File hasil desain wajib diunggah');
+      const trimmedLink = progresFile.trim();
+      if (!trimmedLink) {
+        throw new Error('Link file hasil desain wajib diisi');
+      }
+      if (!/^https?:\/\/.+/i.test(trimmedLink)) {
+        throw new Error('Link file hasil desain harus diawali http:// atau https://');
       }
       return orderDesainService.uploadProgres(orderId, {
         tanggal_mulai: progresTglMulai,
         tanggal_selesai: progresTglSelesai,
-        upload_file: progresFile,
+        upload_file: trimmedLink,
         keterangan: progresKeterangan.trim() || null,
       });
     },
@@ -247,11 +252,11 @@ export default function OrderDesainDetailPage() {
       setIsUploadProgresOpen(false);
       setProgresTglMulai('');
       setProgresTglSelesai('');
-      setProgresFile(null);
+      setProgresFile('');
       setProgresKeterangan('');
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.message || 'Gagal menyimpan progres desain');
+      toast.error(err.response?.data?.message || err.message || 'Gagal menyimpan progres desain');
     },
   });
 
@@ -316,17 +321,25 @@ export default function OrderDesainDetailPage() {
     setEditTglMulai(item.tanggal_mulai ? item.tanggal_mulai.substring(0, 10) : '');
     setEditTglSelesai(item.tanggal_selesai ? item.tanggal_selesai.substring(0, 10) : '');
     setEditKeterangan(item.keterangan || '');
-    setEditFile(null);
+    setEditFile(
+      item.upload_file && /^https?:\/\//i.test(item.upload_file)
+        ? item.upload_file
+        : ''
+    );
   };
 
   // Mutation: Update Progres Desain
   const updateProgresMutation = useMutation({
     mutationFn: () => {
       if (!editModalProgres) throw new Error('Data progres tidak ditemukan');
+      const trimmedLink = editFile.trim();
+      if (trimmedLink && !/^https?:\/\/.+/i.test(trimmedLink)) {
+        throw new Error('Link file hasil desain harus diawali http:// atau https://');
+      }
       return orderDesainService.updateProgres(editModalProgres.id, {
         tanggal_mulai: editTglMulai || null,
         tanggal_selesai: editTglSelesai || null,
-        upload_file: editFile,
+        upload_file: trimmedLink || null,
         keterangan: editKeterangan.trim() || null,
       });
     },
@@ -336,7 +349,7 @@ export default function OrderDesainDetailPage() {
       setEditModalProgres(null);
       setEditTglMulai('');
       setEditTglSelesai('');
-      setEditFile(null);
+      setEditFile('');
       setEditKeterangan('');
     },
     onError: (err: any) => {
@@ -748,7 +761,7 @@ export default function OrderDesainDetailPage() {
                   <TableHead className="w-[50px] text-center font-bold text-slate-700 text-xs">No</TableHead>
                   <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tahap</TableHead>
                   <TableHead className="min-w-[170px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
-                  <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">File Desain</TableHead>
+                  <TableHead className="min-w-[100px] text-center font-bold text-slate-700 text-xs">File Desain</TableHead>
                   <TableHead className="min-w-[110px] font-bold text-slate-700 text-xs">Lama Review</TableHead>
                   <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Status Approval</TableHead>
                   <TableHead className="min-w-[190px] font-bold text-slate-700 text-xs">Berkas Bukti (Revisi / ACC)</TableHead>
@@ -818,19 +831,25 @@ export default function OrderDesainDetailPage() {
                       </TableCell>
 
                       {/* File Desain */}
-                      <TableCell>
+                      <TableCell className="text-center">
                         {item.upload_file_url ? (
-                          <a
-                            href={item.upload_file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 font-semibold hover:underline"
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                            title="Lihat File Desain"
+                            asChild
                           >
-                            <Download className="h-3.5 w-3.5" />
-                            Unduh File
-                          </a>
+                            <a
+                              href={item.upload_file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </a>
+                          </Button>
                         ) : (
-                          <span className="text-slate-400 italic">Tidak ada file</span>
+                          <span className="text-slate-400 italic">-</span>
                         )}
                       </TableCell>
 
@@ -1014,7 +1033,7 @@ export default function OrderDesainDetailPage() {
               Upload Progres Desain - {nextNamaTahap}
             </DialogTitle>
             <DialogDescription>
-              Inputkan progres pengerjaan desain tahap berikutnya secara kronologis.
+              Inputkan progres pengerjaan desain.
             </DialogDescription>
           </DialogHeader>
 
@@ -1060,21 +1079,22 @@ export default function OrderDesainDetailPage() {
               </div>
             </div>
 
-            {/* Upload File Hasil Desain */}
+            {/* Link File Hasil Desain */}
             <div className="space-y-1.5">
               <Label htmlFor="modal-file-hasil" className="text-xs font-semibold text-slate-700">
-                Upload File Hasil Desain <span className="text-rose-500">*</span>
+                Link File Hasil Desain <span className="text-rose-500">*</span>
               </Label>
               <Input
                 id="modal-file-hasil"
-                type="file"
-                accept=".pdf"
+                type="url"
                 required
-                onChange={(e) => setProgresFile(e.target.files?.[0] || null)}
-                className="text-xs file:text-xs"
+                placeholder="https://drive.google.com/..."
+                value={progresFile}
+                onChange={(e) => setProgresFile(e.target.value)}
+                className="text-sm"
               />
               <p className="text-[11px] text-slate-400">
-                Dukungan format PDF(Maks. 50MB)
+                Masukkan link file pdf hasil desain yang sudah diupload ke google drive.
               </p>
             </div>
 
@@ -1113,8 +1133,12 @@ export default function OrderDesainDetailPage() {
                   toast.error('Tanggal selesai pengerjaan wajib diisi');
                   return;
                 }
-                if (!progresFile) {
-                  toast.error('File hasil desain wajib diunggah');
+                if (!progresFile.trim()) {
+                  toast.error('Link file hasil desain wajib diisi');
+                  return;
+                }
+                if (!/^https?:\/\/.+/i.test(progresFile.trim())) {
+                  toast.error('Link file hasil desain harus diawali http:// atau https://');
                   return;
                 }
                 uploadProgresMutation.mutate();
@@ -1525,10 +1549,10 @@ export default function OrderDesainDetailPage() {
               </div>
             </div>
 
-            {/* File Hasil Desain */}
+            {/* Link File Hasil Desain */}
             <div className="space-y-1.5">
               <Label htmlFor="edit-file-desain" className="text-xs font-semibold">
-                Ganti File Hasil Desain (Opsional)
+                Link File Hasil Desain (Opsional)
               </Label>
               {editModalProgres?.upload_file_url && (
                 <div className="text-xs text-slate-500 mb-1 flex items-center gap-1.5">
@@ -1539,19 +1563,20 @@ export default function OrderDesainDetailPage() {
                     rel="noopener noreferrer"
                     className="text-indigo-600 hover:underline font-semibold inline-flex items-center gap-1"
                   >
-                    <Download className="h-3 w-3" /> Unduh file yang ada
+                    <Eye className="h-3.5 w-3.5" /> Lihat file yang ada
                   </a>
                 </div>
               )}
               <Input
                 id="edit-file-desain"
-                type="file"
-                accept=".pdf"
-                onChange={(e) => setEditFile(e.target.files?.[0] || null)}
-                className="h-9 text-xs cursor-pointer file:text-xs"
+                type="url"
+                placeholder="https://drive.google.com/..."
+                value={editFile}
+                onChange={(e) => setEditFile(e.target.value)}
+                className="h-9 text-xs"
               />
               <p className="text-[11px] text-slate-400">
-                Pilih file baru jika ingin mengganti file desain sebelumnya (PDF).
+                Isi tautan baru jika ingin mengganti file hasil desain sebelumnya.
               </p>
             </div>
 

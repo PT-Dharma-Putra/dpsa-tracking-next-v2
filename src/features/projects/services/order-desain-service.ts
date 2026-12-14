@@ -158,7 +158,7 @@ export const orderDesainService = {
     payload: {
       tanggal_mulai?: string | null;
       tanggal_selesai?: string | null;
-      upload_file?: File | null;
+      upload_file?: string | null;
       keterangan?: string | null;
     }
   ) => {
@@ -185,7 +185,7 @@ export const orderDesainService = {
     payload: {
       tanggal_mulai?: string | null;
       tanggal_selesai?: string | null;
-      upload_file?: File | null;
+      upload_file?: string | null;
       keterangan?: string | null;
     }
   ) => {
