@@ -92,7 +92,6 @@ export default function OrderDesainDetailPage() {
   const [isUploadProgresOpen, setIsUploadProgresOpen] = React.useState(false);
   const [progresTglMulai, setProgresTglMulai] = React.useState('');
   const [progresTglSelesai, setProgresTglSelesai] = React.useState('');
-  const [progresTglSubmit, setProgresTglSubmit] = React.useState('');
   const [progresFile, setProgresFile] = React.useState<File | null>(null);
   const [progresKeterangan, setProgresKeterangan] = React.useState('');
 
@@ -103,12 +102,12 @@ export default function OrderDesainDetailPage() {
   const [approvalFile, setApprovalFile] = React.useState<File | null>(null);
   const [approvalCatatan, setApprovalCatatan] = React.useState('');
 
-  const approvalMinDate = approvalModalProgres?.tanggal_submit ?? (
-    approvalModalProgres?.created_at
+  const approvalMinDate =
+    approvalModalProgres?.tanggal_selesai?.substring(0, 10) ??
+    (approvalModalProgres?.created_at
       ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
           .format(new Date(approvalModalProgres.created_at))
-      : undefined
-  );
+      : undefined);
 
   const previewLamaReview = React.useMemo(() => {
     if (!approvalModalProgres) return 0;
@@ -142,7 +141,6 @@ export default function OrderDesainDetailPage() {
   const [editModalProgres, setEditModalProgres] = React.useState<OrderDesainProgresItem | null>(null);
   const [editTglMulai, setEditTglMulai] = React.useState('');
   const [editTglSelesai, setEditTglSelesai] = React.useState('');
-  const [editTglSubmit, setEditTglSubmit] = React.useState('');
   const [editFile, setEditFile] = React.useState<File | null>(null);
   const [editKeterangan, setEditKeterangan] = React.useState('');
 
@@ -233,16 +231,12 @@ export default function OrderDesainDetailPage() {
       if (!progresTglSelesai) {
         throw new Error('Tanggal selesai pengerjaan wajib diisi');
       }
-      if (!progresTglSubmit) {
-        throw new Error('Tanggal submit wajib diisi');
-      }
       if (!progresFile) {
         throw new Error('File hasil desain wajib diunggah');
       }
       return orderDesainService.uploadProgres(orderId, {
         tanggal_mulai: progresTglMulai,
         tanggal_selesai: progresTglSelesai,
-        tanggal_submit: progresTglSubmit,
         upload_file: progresFile,
         keterangan: progresKeterangan.trim() || null,
       });
@@ -253,7 +247,6 @@ export default function OrderDesainDetailPage() {
       setIsUploadProgresOpen(false);
       setProgresTglMulai('');
       setProgresTglSelesai('');
-      setProgresTglSubmit('');
       setProgresFile(null);
       setProgresKeterangan('');
     },
@@ -288,7 +281,7 @@ export default function OrderDesainDetailPage() {
         throw new Error(`${labelTanggal} wajib diisi`);
       }
       if (approvalMinDate && approvalTanggal < approvalMinDate) {
-        throw new Error(`${labelTanggal} tidak boleh lebih awal dari tanggal submit`);
+        throw new Error(`${labelTanggal} tidak boleh lebih awal dari tanggal selesai`);
       }
       if (approvalDecision === 'revisi' && !approvalModalProgres.file_revisi && !approvalFile) {
         throw new Error('File PDF catatan revisi wajib diunggah');
@@ -322,12 +315,6 @@ export default function OrderDesainDetailPage() {
     setEditModalProgres(item);
     setEditTglMulai(item.tanggal_mulai ? item.tanggal_mulai.substring(0, 10) : '');
     setEditTglSelesai(item.tanggal_selesai ? item.tanggal_selesai.substring(0, 10) : '');
-    setEditTglSubmit(item.tanggal_submit ?? (
-      item.created_at
-        ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
-            .format(new Date(item.created_at))
-        : ''
-    ));
     setEditKeterangan(item.keterangan || '');
     setEditFile(null);
   };
@@ -336,11 +323,9 @@ export default function OrderDesainDetailPage() {
   const updateProgresMutation = useMutation({
     mutationFn: () => {
       if (!editModalProgres) throw new Error('Data progres tidak ditemukan');
-      if (!editTglSubmit) throw new Error('Tanggal submit wajib diisi');
       return orderDesainService.updateProgres(editModalProgres.id, {
         tanggal_mulai: editTglMulai || null,
         tanggal_selesai: editTglSelesai || null,
-        tanggal_submit: editTglSubmit,
         upload_file: editFile,
         keterangan: editKeterangan.trim() || null,
       });
@@ -351,7 +336,6 @@ export default function OrderDesainDetailPage() {
       setEditModalProgres(null);
       setEditTglMulai('');
       setEditTglSelesai('');
-      setEditTglSubmit('');
       setEditFile(null);
       setEditKeterangan('');
     },
@@ -754,12 +738,7 @@ export default function OrderDesainDetailPage() {
             <span title={tambahDataDisabledReason}>
               <Button
                 size="sm"
-                onClick={() => {
-                  setProgresTglSubmit(
-                    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', dateStyle: 'short' }).format(new Date())
-                  );
-                  setIsUploadProgresOpen(true);
-                }}
+                onClick={() => setIsUploadProgresOpen(true)}
                 disabled={isTambahDataDisabled}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -779,7 +758,6 @@ export default function OrderDesainDetailPage() {
                   <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tahap</TableHead>
                   <TableHead className="min-w-[170px] font-bold text-slate-700 text-xs">Periode Pengerjaan</TableHead>
                   <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">File Desain</TableHead>
-                  <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Tanggal Submit</TableHead>
                   <TableHead className="min-w-[110px] font-bold text-slate-700 text-xs">Lama Review</TableHead>
                   <TableHead className="min-w-[140px] font-bold text-slate-700 text-xs">Status Approval</TableHead>
                   <TableHead className="min-w-[190px] font-bold text-slate-700 text-xs">Berkas Bukti (Revisi / ACC)</TableHead>
@@ -791,7 +769,7 @@ export default function OrderDesainDetailPage() {
               <TableBody>
                 {historyList.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-10 text-slate-400 text-xs">
+                    <TableCell colSpan={10} className="text-center py-10 text-slate-400 text-xs">
                       Belum ada history progres desain.
                     </TableCell>
                   </TableRow>
@@ -816,10 +794,36 @@ export default function OrderDesainDetailPage() {
                       </TableCell>
 
                       {/* Periode */}
-                      <TableCell className="text-slate-600">
-                        {item.tanggal_mulai ? format(new Date(item.tanggal_mulai), 'dd/MM/yyyy') : '-'}
-                        {' s/d '}
-                        {item.tanggal_selesai ? format(new Date(item.tanggal_selesai), 'dd/MM/yyyy') : '-'}
+                      <TableCell className="text-slate-600 whitespace-nowrap">
+                        {(() => {
+                          const lamaPengerjaan =
+                            item.tanggal_mulai && item.tanggal_selesai
+                              ? Math.max(
+                                  0,
+                                  Math.round(
+                                    (new Date(`${item.tanggal_selesai.substring(0, 10)}T00:00:00Z`).getTime() -
+                                      new Date(`${item.tanggal_mulai.substring(0, 10)}T00:00:00Z`).getTime()) /
+                                      (1000 * 60 * 60 * 24)
+                                  )
+                                )
+                              : null;
+
+                          return (
+                            <div className="space-y-0.5">
+                              <p>
+                                {item.tanggal_mulai ? format(new Date(item.tanggal_mulai), 'dd/MM/yyyy') : '-'}
+                                {' s/d '}
+                                {item.tanggal_selesai ? format(new Date(item.tanggal_selesai), 'dd/MM/yyyy') : '-'}
+                              </p>
+                              {lamaPengerjaan !== null && (
+                                <p className="text-[11px] text-slate-500 inline-flex items-center gap-1 font-medium">
+                                  <Clock className="h-3 w-3 text-slate-400 shrink-0" />
+                                  <span>{lamaPengerjaan} Hari</span>
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </TableCell>
 
                       {/* File Desain */}
@@ -836,26 +840,6 @@ export default function OrderDesainDetailPage() {
                           </a>
                         ) : (
                           <span className="text-slate-400 italic">Tidak ada file</span>
-                        )}
-                      </TableCell>
-
-                      {/* Tanggal Submit */}
-                      <TableCell className="text-slate-600 whitespace-nowrap">
-                        {item.tanggal_submit ? (
-                          <span className="font-medium text-slate-700">
-                            {format(new Date(`${item.tanggal_submit}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}
-                          </span>
-                        ) : item.created_at ? (
-                          <div className="space-y-0.5">
-                            <p className="font-medium text-slate-700">
-                              {format(new Date(item.created_at), 'dd MMM yyyy', { locale: localeId })}
-                            </p>
-                            <p className="text-[10px] text-slate-400">
-                              {format(new Date(item.created_at), 'HH:mm')} WIB
-                            </p>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 italic">-</span>
                         )}
                       </TableCell>
 
@@ -1057,7 +1041,7 @@ export default function OrderDesainDetailPage() {
               {/* Tanggal Mulai */}
               <div className="space-y-1.5">
                 <Label htmlFor="modal-tgl-mulai" className="text-xs font-semibold text-slate-700">
-                  Tanggal Mulai Pengerjaan <span className="text-rose-500">*</span>
+                  Tanggal Mulai <span className="text-rose-500">*</span>
                 </Label>
                 <Input
                   id="modal-tgl-mulai"
@@ -1072,7 +1056,7 @@ export default function OrderDesainDetailPage() {
               {/* Tanggal Selesai */}
               <div className="space-y-1.5">
                 <Label htmlFor="modal-tgl-selesai" className="text-xs font-semibold text-slate-700">
-                  Tanggal Selesai Pengerjaan <span className="text-rose-500">*</span>
+                  Tanggal Submit <span className="text-rose-500">*</span>
                 </Label>
                 <Input
                   id="modal-tgl-selesai"
@@ -1083,20 +1067,6 @@ export default function OrderDesainDetailPage() {
                   className="text-sm"
                 />
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="modal-tgl-submit" className="text-xs font-semibold text-slate-700">
-                Tanggal Submit <span className="text-rose-500">*</span>
-              </Label>
-              <Input
-                id="modal-tgl-submit"
-                type="date"
-                required
-                value={progresTglSubmit}
-                onChange={(e) => setProgresTglSubmit(e.target.value)}
-                className="text-sm"
-              />
             </div>
 
             {/* Upload File Hasil Desain */}
@@ -1152,10 +1122,6 @@ export default function OrderDesainDetailPage() {
                   toast.error('Tanggal selesai pengerjaan wajib diisi');
                   return;
                 }
-                if (!progresTglSubmit) {
-                  toast.error('Tanggal submit wajib diisi');
-                  return;
-                }
                 if (!progresFile) {
                   toast.error('File hasil desain wajib diunggah');
                   return;
@@ -1195,17 +1161,17 @@ export default function OrderDesainDetailPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-sm">
-            {/* Info Tahap & Tanggal Submit */}
+            {/* Info Tahap & Tanggal Selesai */}
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Tahap:</span>
                 <span className="font-semibold text-slate-800">{approvalModalProgres?.nama_tahap}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Tanggal Submit:</span>
+                <span className="text-slate-500">Tanggal Selesai:</span>
                 <span className="font-medium text-slate-700">
-                  {approvalModalProgres?.tanggal_submit
-                    ? format(new Date(`${approvalModalProgres.tanggal_submit}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
+                  {approvalModalProgres?.tanggal_selesai
+                    ? format(new Date(`${approvalModalProgres.tanggal_selesai.substring(0, 10)}T00:00:00`), 'dd MMMM yyyy', { locale: localeId })
                     : approvalModalProgres?.created_at
                     ? format(new Date(approvalModalProgres.created_at), 'dd MMMM yyyy HH:mm', { locale: localeId }) + ' WIB'
                     : '-'}
@@ -1309,7 +1275,7 @@ export default function OrderDesainDetailPage() {
                   ? 'Tanggal diterimanya catatan revisi dari klien/marketing.'
                   : 'Tanggal desain disetujui (ACC) oleh klien.'}
                 {approvalMinDate && (
-                  <> Tidak boleh lebih awal dari tanggal submit ({format(new Date(`${approvalMinDate}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}).</>
+                  <> Tidak boleh lebih awal dari tanggal selesai ({format(new Date(`${approvalMinDate}T00:00:00`), 'dd MMM yyyy', { locale: localeId })}).</>
                 )}
               </p>
             </div>
@@ -1437,7 +1403,7 @@ export default function OrderDesainDetailPage() {
                 }
                 if (approvalMinDate && approvalTanggal < approvalMinDate) {
                   toast.error(
-                    `${labelTanggal} tidak boleh lebih awal dari tanggal submit (${format(
+                    `${labelTanggal} tidak boleh lebih awal dari tanggal selesai (${format(
                       new Date(`${approvalMinDate}T00:00:00`),
                       'dd MMM yyyy',
                       { locale: localeId }
@@ -1545,7 +1511,7 @@ export default function OrderDesainDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Tanggal Mulai */}
               <div className="space-y-1.5">
-                <Label htmlFor="edit-tgl-mulai" className="text-xs font-semibold">Tanggal Mulai Pengerjaan</Label>
+                <Label htmlFor="edit-tgl-mulai" className="text-xs font-semibold">Tanggal Mulai</Label>
                 <Input
                   id="edit-tgl-mulai"
                   type="date"
@@ -1557,7 +1523,7 @@ export default function OrderDesainDetailPage() {
 
               {/* Tanggal Selesai */}
               <div className="space-y-1.5">
-                <Label htmlFor="edit-tgl-selesai" className="text-xs font-semibold">Tanggal Selesai Pengerjaan</Label>
+                <Label htmlFor="edit-tgl-selesai" className="text-xs font-semibold">Tanggal Submit</Label>
                 <Input
                   id="edit-tgl-selesai"
                   type="date"
@@ -1566,20 +1532,6 @@ export default function OrderDesainDetailPage() {
                   className="h-9 text-xs"
                 />
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-tgl-submit" className="text-xs font-semibold">
-                Tanggal Submit <span className="text-rose-500">*</span>
-              </Label>
-              <Input
-                id="edit-tgl-submit"
-                type="date"
-                required
-                value={editTglSubmit}
-                onChange={(e) => setEditTglSubmit(e.target.value)}
-                className="h-9 text-xs"
-              />
             </div>
 
             {/* File Hasil Desain */}
