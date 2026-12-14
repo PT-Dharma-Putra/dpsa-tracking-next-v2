@@ -385,7 +385,7 @@ export default function OrderDesainStudioPage() {
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Jenis Order</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Prioritas</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Tanggal Order</TableHead>
-                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Acuan</TableHead>
+                {/* <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Acuan</TableHead> */}
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Selesai</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">PIC Desainer</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs text-center">Status</TableHead>
@@ -515,7 +515,7 @@ export default function OrderDesainStudioPage() {
                       </TableCell>
 
                       {/* Target Acuan */}
-                      <TableCell className="text-xs text-slate-600 whitespace-nowrap">
+                      {/* <TableCell className="text-xs text-slate-600 whitespace-nowrap">
                         {item.target_acuan ? (
                           <span className="font-medium text-slate-700">
                             {format(new Date(item.target_acuan), 'dd MMM yyyy', { locale: localeId })}
@@ -523,7 +523,7 @@ export default function OrderDesainStudioPage() {
                         ) : (
                           <span className="text-slate-400 italic">-</span>
                         )}
-                      </TableCell>
+                      </TableCell> */}
 
                       {/* Target Selesai */}
                       <TableCell className="text-xs">

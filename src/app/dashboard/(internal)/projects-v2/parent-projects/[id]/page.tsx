@@ -1011,8 +1011,8 @@ export default function ParentProjectDetailPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-0.5">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-0.5">
+                    {/* <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
                         Target Acuan
                       </p>
@@ -1021,11 +1021,11 @@ export default function ParentProjectDetailPage() {
                           ? format(new Date(orderDesain.target_acuan), 'dd MMMM yyyy', { locale: localeId })
                           : '-'}
                       </p>
-                    </div>
+                    </div> */}
 
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        Target Selesai Studio
+                        Target Selesai
                       </p>
                       <p className="font-semibold text-neutral-800 text-xs mt-1">
                         {orderDesain.target_selesai
