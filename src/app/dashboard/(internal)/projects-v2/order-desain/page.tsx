@@ -384,9 +384,10 @@ export default function OrderDesainStudioPage() {
                 <TableHead className="min-w-[200px] font-bold text-slate-700 text-xs">Nama Project</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Jenis Order</TableHead>
                 <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Prioritas</TableHead>
-                <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Tanggal Order</TableHead>
+                <TableHead className="min-w-[120px] font-bold text-slate-700 text-xs">Tanggal Masuk</TableHead>
                 {/* <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Acuan</TableHead> */}
-                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target Selesai</TableHead>
+                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Target</TableHead>
+                <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">Submit</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs">PIC Desainer</TableHead>
                 <TableHead className="min-w-[130px] font-bold text-slate-700 text-xs text-center">Status</TableHead>
                 <TableHead className="min-w-[100px] font-bold text-slate-700 text-xs text-center">Tepat Waktu</TableHead>
@@ -533,6 +534,17 @@ export default function OrderDesainStudioPage() {
                             isUrgent ? "text-rose-600 font-bold" : "text-slate-700"
                           )}>
                             {format(new Date(item.target_selesai), 'dd MMM yyyy', { locale: localeId })}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 italic">-</span>
+                        )}
+                      </TableCell>
+
+                      {/* Tanggal Selesai (Tahap 1) */}
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {firstProgres?.tanggal_selesai ? (
+                          <span className="font-medium text-slate-700">
+                            {format(new Date(firstProgres.tanggal_selesai), 'dd MMM yyyy', { locale: localeId })}
                           </span>
                         ) : (
                           <span className="text-slate-400 italic">-</span>
