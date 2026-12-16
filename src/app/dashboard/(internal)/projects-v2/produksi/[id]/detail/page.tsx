@@ -1077,6 +1077,7 @@ export default function ProduksiDetailPage() {
   // QR Code per-item State
   const [isItemQrDialogOpen, setIsItemQrDialogOpen] = React.useState(false);
   const [qrItem, setQrItem] = React.useState<ProjectItemV2 | null>(null);
+  const [qrPrintQty, setQrPrintQty] = React.useState<string>('1');
   const [qrParts, setQrParts] = React.useState<number>(1);
   const [qrModalWidth, setQrModalWidth] = React.useState<'normal' | 'wide' | 'extra' | 'full'>('wide');
   const [qrLabelZoom, setQrLabelZoom] = React.useState<number>(100);
@@ -1085,6 +1086,7 @@ export default function ProduksiDetailPage() {
   // Mass QR Print State
   const [selectedQrItemIds, setSelectedQrItemIds] = React.useState<number[]>([]);
   const [isMassQrDialogOpen, setIsMassQrDialogOpen] = React.useState(false);
+  const [massQrQtyConfig, setMassQrQtyConfig] = React.useState<Record<number, string>>({});
   const [massQrPartsConfig, setMassQrPartsConfig] = React.useState<Record<number, number>>({});
   const hiddenMassQrRef = React.useRef<HTMLDivElement>(null);
 
@@ -1113,10 +1115,14 @@ export default function ProduksiDetailPage() {
   };
 
   const openMassQrDialog = () => {
+    const initialQtyConfig: Record<number, string> = {};
     const initialConfig: Record<number, number> = {};
     selectedQrItemIds.forEach(id => {
+      const item = items?.find(i => i.id === id);
+      initialQtyConfig[id] = item ? String(item.jumlah) : '1';
       initialConfig[id] = 1;
     });
+    setMassQrQtyConfig(initialQtyConfig);
     setMassQrPartsConfig(initialConfig);
     setIsMassQrDialogOpen(true);
   };
@@ -1137,6 +1143,10 @@ export default function ProduksiDetailPage() {
 
     selectedItems.forEach(item => {
       const parts = massQrPartsConfig[item.id] || 1;
+      const qtyCetak = Math.max(
+        1,
+        parseInt(massQrQtyConfig[item.id] ?? String(item.jumlah), 10) || 1
+      );
       const total = item.jumlah;
       const qrCodeValue = item.id.toString();
 
@@ -1196,7 +1206,7 @@ export default function ProduksiDetailPage() {
           </div>`;
       };
 
-      for (let i = 0; i < total; i++) {
+      for (let i = 0; i < qtyCetak; i++) {
         for (let p = 0; p < parts; p++) {
           labelsData.push(makeLabelHTML(i, p));
         }
@@ -1278,6 +1288,7 @@ export default function ProduksiDetailPage() {
 
   const openItemQrDialog = (item: ProjectItemV2) => {
     setQrItem(item);
+    setQrPrintQty(String(item.jumlah || 1));
     setQrParts(1);
     setQrLabelZoom(100);
     setIsItemQrDialogOpen(true);
@@ -1293,6 +1304,7 @@ export default function ProduksiDetailPage() {
     const svgString = svgEl?.outerHTML ?? '';
 
     const total = qrItem.jumlah;
+    const qtyCetak = Math.max(1, parseInt(qrPrintQty, 10) || 1);
     const spkYear = project?.spk?.tanggal_spk
       ? new Date(project.spk.tanggal_spk).getFullYear()
       : project?.created_at
@@ -1363,7 +1375,7 @@ export default function ProduksiDetailPage() {
     };
 
     const labelsData = [];
-    for (let i = 0; i < total; i++) {
+    for (let i = 0; i < qtyCetak; i++) {
       for (let p = 0; p < qrParts; p++) {
         labelsData.push({ itemIndex: i, partIndex: p });
       }
@@ -3957,7 +3969,7 @@ export default function ProduksiDetailPage() {
               Print Massal Label Produksi
             </AlertDialogTitle>
             <AlertDialogDescription className='text-xs'>
-              Atur bagian per item untuk <strong>{selectedQrItemIds.length}</strong> item yang dipilih.
+              Atur Qty Cetak dan bagian per item untuk <strong>{selectedQrItemIds.length}</strong> item yang dipilih.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -4001,6 +4013,7 @@ export default function ProduksiDetailPage() {
                 <TableRow>
                   <TableHead className='text-xs'>Item</TableHead>
                   <TableHead className='text-xs text-center'>Qty</TableHead>
+                  <TableHead className='text-xs text-center'>Qty Cetak</TableHead>
                   <TableHead className='text-xs text-center'>Bagian per Qty</TableHead>
                   <TableHead className='text-xs text-center'>Total Label</TableHead>
                 </TableRow>
@@ -4009,6 +4022,8 @@ export default function ProduksiDetailPage() {
                 {items
                   ?.filter(i => selectedQrItemIds.includes(i.id))
                   .map(item => {
+                    const qtyCetakText = massQrQtyConfig[item.id] ?? String(item.jumlah);
+                    const qtyCetak = Math.max(1, parseInt(qtyCetakText, 10) || 1);
                     const parts = massQrPartsConfig[item.id] || 1;
                     return (
                       <TableRow key={item.id}>
@@ -4023,6 +4038,25 @@ export default function ProduksiDetailPage() {
                           <Input
                             type='number'
                             min={1}
+                            value={qtyCetakText}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '') {
+                                setMassQrQtyConfig(prev => ({ ...prev, [item.id]: '' }));
+                              } else {
+                                const num = parseInt(val, 10);
+                                if (!isNaN(num) && num > 0) {
+                                  setMassQrQtyConfig(prev => ({ ...prev, [item.id]: String(num) }));
+                                }
+                              }
+                            }}
+                            className='h-7 w-16 text-xs mx-auto text-center font-semibold bg-blue-50/50 border-blue-200 text-blue-700'
+                          />
+                        </TableCell>
+                        <TableCell className='text-xs text-center'>
+                          <Input
+                            type='number'
+                            min={1}
                             value={parts}
                             onChange={(e) => {
                               const val = Math.max(1, parseInt(e.target.value) || 1);
@@ -4032,7 +4066,7 @@ export default function ProduksiDetailPage() {
                           />
                         </TableCell>
                         <TableCell className='text-xs text-center font-bold text-blue-600'>
-                          {item.jumlah * parts}
+                          {qtyCetak * parts}
                         </TableCell>
                       </TableRow>
                     );
@@ -4046,7 +4080,13 @@ export default function ProduksiDetailPage() {
               Total Label Keseluruhan: <span className='text-blue-600 font-bold'>
                 {items
                   ?.filter(i => selectedQrItemIds.includes(i.id))
-                  .reduce((sum, item) => sum + (item.jumlah * (massQrPartsConfig[item.id] || 1)), 0)}
+                  .reduce((sum, item) => {
+                    const qtyCetak = Math.max(
+                      1,
+                      parseInt(massQrQtyConfig[item.id] ?? String(item.jumlah), 10) || 1
+                    );
+                    return sum + (qtyCetak * (massQrPartsConfig[item.id] || 1));
+                  }, 0)}
               </span>
             </div>
             <div className='flex gap-2'>
@@ -4276,6 +4316,34 @@ export default function ProduksiDetailPage() {
                   <div className='flex items-center justify-between gap-3 p-2.5 rounded-lg bg-neutral-50 border border-neutral-100'>
                     <div>
                       <p className='text-xs font-medium text-neutral-700'>
+                        Qty Cetak:
+                      </p>
+                      <p className='text-[10px] text-neutral-500'>
+                        Qty pesanan: {qrItem?.jumlah ?? 0}
+                      </p>
+                    </div>
+                    <Input
+                      type='number'
+                      min={1}
+                      value={qrPrintQty}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '') {
+                          setQrPrintQty('');
+                        } else {
+                          const num = parseInt(val, 10);
+                          if (!isNaN(num) && num > 0) {
+                            setQrPrintQty(String(num));
+                          }
+                        }
+                      }}
+                      className='h-8 w-16 text-xs text-center font-bold bg-blue-50/50 border-blue-200 text-blue-700'
+                    />
+                  </div>
+
+                  <div className='flex items-center justify-between gap-3 p-2.5 rounded-lg bg-neutral-50 border border-neutral-100'>
+                    <div>
+                      <p className='text-xs font-medium text-neutral-700'>
                         Bagian per Qty:
                       </p>
                       <p className='text-[10px] text-neutral-500'>
@@ -4293,19 +4361,22 @@ export default function ProduksiDetailPage() {
                     />
                   </div>
 
-                  {qrItem?.jumlah && (
-                    <div className='p-2.5 rounded-lg bg-blue-50/70 border border-blue-100 text-xs text-blue-800 space-y-0.5'>
-                      <div className='flex justify-between font-medium'>
-                        <span>Total Label:</span>
-                        <span className='font-bold text-blue-900'>
-                          {qrItem.jumlah * qrParts} Label
-                        </span>
+                  {qrItem?.jumlah && (() => {
+                    const qtyCetak = Math.max(1, parseInt(qrPrintQty, 10) || 1);
+                    return (
+                      <div className='p-2.5 rounded-lg bg-blue-50/70 border border-blue-100 text-xs text-blue-800 space-y-0.5'>
+                        <div className='flex justify-between font-medium'>
+                          <span>Total Label:</span>
+                          <span className='font-bold text-blue-900'>
+                            {qtyCetak * qrParts} Label
+                          </span>
+                        </div>
+                        <p className='text-[11px] text-blue-600'>
+                          ({qtyCetak} Qty Cetak × {qrParts} Bagian)
+                        </p>
                       </div>
-                      <p className='text-[11px] text-blue-600'>
-                        ({qrItem.jumlah} Qty × {qrParts} Bagian)
-                      </p>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
 
@@ -4514,48 +4585,78 @@ export default function ProduksiDetailPage() {
           </div>
 
           {/* Footer Bar */}
-          <div className='bg-white border-t border-neutral-200/80 px-6 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0 z-10'>
-            <div className='flex items-center gap-2 text-xs text-neutral-600'>
-              <Label className='whitespace-nowrap font-medium text-neutral-700'>
-                Bagian per Qty:
-              </Label>
-              <Input
-                type='number'
-                min={1}
-                value={qrParts}
-                onChange={(e) =>
-                  setQrParts(Math.max(1, parseInt(e.target.value) || 1))
-                }
-                className='h-8 w-16 text-xs text-center font-semibold'
-              />
-              {qrItem?.jumlah && (
-                <span className='text-neutral-500 hidden sm:inline'>
-                  (Akan mencetak{' '}
-                  <strong className='text-blue-700'>
-                    {qrItem.jumlah * qrParts} label
-                  </strong>
-                  )
-                </span>
-              )}
-            </div>
+          {(() => {
+            const qtyCetak = Math.max(1, parseInt(qrPrintQty, 10) || 1);
+            const totalLabels = qtyCetak * qrParts;
+            return (
+              <div className='bg-white border-t border-neutral-200/80 px-6 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0 z-10'>
+                <div className='flex items-center gap-3 flex-wrap text-xs text-neutral-600'>
+                  <div className='flex items-center gap-2'>
+                    <Label className='whitespace-nowrap font-medium text-neutral-700'>
+                      Qty Cetak:
+                    </Label>
+                    <Input
+                      type='number'
+                      min={1}
+                      value={qrPrintQty}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '') {
+                          setQrPrintQty('');
+                        } else {
+                          const num = parseInt(val, 10);
+                          if (!isNaN(num) && num > 0) {
+                            setQrPrintQty(String(num));
+                          }
+                        }
+                      }}
+                      className='h-8 w-16 text-xs text-center font-semibold bg-blue-50/50 border-blue-200 text-blue-700'
+                    />
+                  </div>
+                  <div className='flex items-center gap-2'>
+                    <Label className='whitespace-nowrap font-medium text-neutral-700'>
+                      Bagian per Qty:
+                    </Label>
+                    <Input
+                      type='number'
+                      min={1}
+                      value={qrParts}
+                      onChange={(e) =>
+                        setQrParts(Math.max(1, parseInt(e.target.value) || 1))
+                      }
+                      className='h-8 w-16 text-xs text-center font-semibold'
+                    />
+                  </div>
+                  {qrItem?.jumlah && (
+                    <span className='text-neutral-500 hidden sm:inline'>
+                      (Akan mencetak{' '}
+                      <strong className='text-blue-700'>
+                        {totalLabels} label
+                      </strong>
+                      )
+                    </span>
+                  )}
+                </div>
 
-            <div className='flex items-center gap-2 justify-end'>
-              <Button
-                variant='outline'
-                onClick={() => setIsItemQrDialogOpen(false)}
-                className='h-9 px-4 text-xs font-medium border-neutral-300'
-              >
-                Tutup
-              </Button>
-              <Button
-                className='bg-blue-600 hover:bg-blue-700 text-white gap-2 h-9 px-5 text-xs font-medium shadow-xs'
-                onClick={handlePrintItemQR}
-              >
-                <Printer className='h-4 w-4' />
-                Print {qrItem?.jumlah ? qrItem.jumlah * qrParts : ''} Label
-              </Button>
-            </div>
-          </div>
+                <div className='flex items-center gap-2 justify-end'>
+                  <Button
+                    variant='outline'
+                    onClick={() => setIsItemQrDialogOpen(false)}
+                    className='h-9 px-4 text-xs font-medium border-neutral-300'
+                  >
+                    Tutup
+                  </Button>
+                  <Button
+                    className='bg-blue-600 hover:bg-blue-700 text-white gap-2 h-9 px-5 text-xs font-medium shadow-xs'
+                    onClick={handlePrintItemQR}
+                  >
+                    <Printer className='h-4 w-4' />
+                    Print {qrItem?.jumlah ? totalLabels : ''} Label
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 
