@@ -1621,8 +1621,8 @@ export default function ParentProjectDetailPage() {
 
       {/* Modal: Buat Order Desain (Marketing) */}
       <Dialog open={isOrderDesainOpen} onOpenChange={setIsOrderDesainOpen}>
-        <DialogContent className="sm:max-w-[550px]">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[550px] max-h-[90vh] flex flex-col overflow-hidden">
+          <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center gap-2 text-base font-bold text-neutral-900">
               <Palette className="h-4 w-4 text-orange-600" />
               Buat Order Desain
@@ -1632,7 +1632,7 @@ export default function ParentProjectDetailPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2 text-sm">
+          <div className="space-y-4 py-2 text-sm overflow-y-auto flex-1 pr-1">
             {/* Nomor Order & Tanggal Order Desain */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -1818,7 +1818,7 @@ export default function ParentProjectDetailPage() {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setIsOrderDesainOpen(false)} disabled={createOrderDesainMutation.isPending}>
               Batal
             </Button>
