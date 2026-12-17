@@ -114,6 +114,13 @@ import {
 const DEFAULT_LINK_GAMBAR_KERJA =
   "https://drive.google.com/drive/folders/12bicpEkDijxxBN2EWOvO8DFLocjCvfaX?usp=sharing";
 
+const GOOGLE_DRIVE_FILE_URL_REGEX =
+  /^https?:\/\/drive\.google\.com\/file\/(?:u\/\d+\/)?d\/[a-zA-Z0-9_-]{10,}(?:\/(?:view|preview|edit)?)?(?:\?.*)?$/;
+
+const isValidGoogleDriveFileUrl = (url: string): boolean => {
+  return GOOGLE_DRIVE_FILE_URL_REGEX.test(url.trim());
+};
+
 function CopyableCode({ code }: { code: string }) {
   const [copied, setCopied] = React.useState(false);
   const handleCopy = () => {
@@ -595,6 +602,14 @@ export default function EngineerDetailPage() {
 
   const handleGkUpload = () => {
     if (!gkItem) return;
+    if (gkInputType === "url") {
+      if (typeof gkFile !== "string" || !isValidGoogleDriveFileUrl(gkFile)) {
+        toast.error(
+          "Link gambar kerja harus berupa tautan file Google Drive (bukan folder)",
+        );
+        return;
+      }
+    }
     if (gkInputType === "file" && gkFile instanceof File) {
       const isPdf =
         gkFile.type === "application/pdf" ||
@@ -605,7 +620,10 @@ export default function EngineerDetailPage() {
       }
     }
     uploadGkMutation.mutate({
-      file: gkFile || undefined,
+      file:
+        typeof gkFile === "string"
+          ? gkFile.trim() || undefined
+          : gkFile || undefined,
       tanggal_mulai: gkStart || undefined,
       tanggal_selesai: gkEnd || undefined,
     });
@@ -1867,9 +1885,26 @@ export default function EngineerDetailPage() {
                   type="text"
                   value={typeof gkFile === "string" ? gkFile : ""}
                   onChange={(e) => setGkFile(e.target.value)}
-                  placeholder="Paste link here..."
-                  className="text-xs"
+                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                  className={cn(
+                    "text-xs",
+                    typeof gkFile === "string" &&
+                      gkFile.trim().length > 0 &&
+                      !isValidGoogleDriveFileUrl(gkFile) &&
+                      "border-red-500 focus-visible:ring-red-500",
+                  )}
                 />
+                {typeof gkFile === "string" &&
+                  gkFile.trim().length > 0 &&
+                  !isValidGoogleDriveFileUrl(gkFile) && (
+                    <p className="text-[11px] text-red-600 leading-snug">
+                      Link harus mengarah ke <strong>file</strong> Google Drive
+                      (bukan folder). Contoh:{" "}
+                      <span className="font-mono break-all">
+                        https://drive.google.com/file/d/.../view?usp=sharing
+                      </span>
+                    </p>
+                  )}
               </div>
             ) : (
               <div key="file-input" className="space-y-2">
@@ -1938,7 +1973,13 @@ export default function EngineerDetailPage() {
               className="bg-orange-600 hover:bg-orange-700"
               onClick={handleGkUpload}
               disabled={
-                uploadGkMutation.isPending || !gkStart || !gkEnd || !gkFile
+                uploadGkMutation.isPending ||
+                !gkStart ||
+                !gkEnd ||
+                !gkFile ||
+                (gkInputType === "url" &&
+                  (typeof gkFile !== "string" ||
+                    !isValidGoogleDriveFileUrl(gkFile)))
               }
             >
               {uploadGkMutation.isPending && (
@@ -2023,9 +2064,26 @@ export default function EngineerDetailPage() {
                   type="text"
                   value={typeof bulkGkFile === "string" ? bulkGkFile : ""}
                   onChange={(e) => setBulkGkFile(e.target.value)}
-                  placeholder="Paste link here..."
-                  className="text-xs"
+                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                  className={cn(
+                    "text-xs",
+                    typeof bulkGkFile === "string" &&
+                      bulkGkFile.trim().length > 0 &&
+                      !isValidGoogleDriveFileUrl(bulkGkFile) &&
+                      "border-red-500 focus-visible:ring-red-500",
+                  )}
                 />
+                {typeof bulkGkFile === "string" &&
+                  bulkGkFile.trim().length > 0 &&
+                  !isValidGoogleDriveFileUrl(bulkGkFile) && (
+                    <p className="text-[11px] text-red-600 leading-snug">
+                      Link harus mengarah ke <strong>file</strong> Google Drive
+                      (bukan folder). Contoh:{" "}
+                      <span className="font-mono break-all">
+                        https://drive.google.com/file/d/.../view?usp=sharing
+                      </span>
+                    </p>
+                  )}
               </div>
             ) : (
               <div key="bulk-file-input" className="space-y-2">
@@ -2084,6 +2142,17 @@ export default function EngineerDetailPage() {
             <Button
               className="bg-orange-600 hover:bg-orange-700"
               onClick={() => {
+                if (bulkGkInputType === "url") {
+                  if (
+                    typeof bulkGkFile !== "string" ||
+                    !isValidGoogleDriveFileUrl(bulkGkFile)
+                  ) {
+                    toast.error(
+                      "Link gambar kerja harus berupa tautan file Google Drive (bukan folder)",
+                    );
+                    return;
+                  }
+                }
                 if (bulkGkInputType === "file" && bulkGkFile instanceof File) {
                   const isPdf =
                     bulkGkFile.type === "application/pdf" ||
@@ -2094,7 +2163,10 @@ export default function EngineerDetailPage() {
                   }
                 }
                 bulkUploadGkMutation.mutate({
-                  file: bulkGkFile || undefined,
+                  file:
+                    typeof bulkGkFile === "string"
+                      ? bulkGkFile.trim() || undefined
+                      : bulkGkFile || undefined,
                   tanggal_mulai: bulkGkStart || undefined,
                   tanggal_selesai: bulkGkEnd || undefined,
                 });
@@ -2103,7 +2175,10 @@ export default function EngineerDetailPage() {
                 bulkUploadGkMutation.isPending ||
                 !bulkGkStart ||
                 !bulkGkEnd ||
-                !bulkGkFile
+                !bulkGkFile ||
+                (bulkGkInputType === "url" &&
+                  (typeof bulkGkFile !== "string" ||
+                    !isValidGoogleDriveFileUrl(bulkGkFile)))
               }
             >
               {bulkUploadGkMutation.isPending && (

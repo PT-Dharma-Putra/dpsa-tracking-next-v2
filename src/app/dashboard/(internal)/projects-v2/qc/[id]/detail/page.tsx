@@ -840,7 +840,6 @@ export default function QCDetailPage() {
                 <TableHead>Vol</TableHead>
                 <TableHead>Dimensions</TableHead>
                 <TableHead>Qty</TableHead>
-                <TableHead>GK MDL</TableHead>
                 <TableHead>Gambar Kerja</TableHead>
                 <TableHead>PO Divisi</TableHead>
                 <TableHead>
@@ -850,13 +849,31 @@ export default function QCDetailPage() {
                   </div>
                 </TableHead>
                 <TableHead>QC Cek</TableHead>
+                <TableHead>
+                  <div className='flex flex-col'>
+                    <span>Barang</span>
+                    <span>Jadi</span>
+                  </div>
+                </TableHead>
+                <TableHead>
+                  <div className='flex flex-col'>
+                    <span>Barang</span>
+                    <span>Terkirim</span>
+                  </div>
+                </TableHead>
+                <TableHead>
+                  <div className='flex flex-col'>
+                    <span>Barang</span>
+                    <span>Tersetting</span>
+                  </div>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoadingItems ? (
                 <TableRow>
                   <TableCell
-                    colSpan={14}
+                    colSpan={13}
                     className='h-32 text-center text-muted-foreground'
                   >
                     <Loader2 className='h-6 w-6 animate-spin mx-auto' />
@@ -865,7 +882,7 @@ export default function QCDetailPage() {
               ) : items?.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={14}
+                    colSpan={13}
                     className='h-32 text-center text-muted-foreground'
                   >
                     No items recorded for this project.
@@ -932,28 +949,6 @@ export default function QCDetailPage() {
                       {item.tinggi || '-'} {item.satuan}
                     </TableCell>
                     <TableCell className='font-bold'>{item.jumlah}</TableCell>
-                    <TableCell>
-                      {item.mdl_item?.link_gambar_kerja ? (
-                        <Button
-                          variant='ghost'
-                          size='icon'
-                          className='h-6 w-6 text-blue-600'
-                          asChild
-                        >
-                          <a
-                            href={`${item.mdl_item.link_gambar_kerja}`}
-                            target='_blank'
-                            rel='noopener noreferrer'
-                          >
-                            <Eye className='h-3.5 w-3.5' />
-                          </a>
-                        </Button>
-                      ) : (
-                        <span className='text-[10px] text-muted-foreground italic'>
-                          -
-                        </span>
-                      )}
-                    </TableCell>
                     <TableCell>
                       {item.gambar_kerja?.file ? (
                         <div className='flex items-center gap-2'>
@@ -1066,6 +1061,60 @@ export default function QCDetailPage() {
                           </Button>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const total =
+                          item.barang_jadi_masuk?.reduce(
+                            (sum, bj) => sum + Number(bj.jumlah),
+                            0
+                          ) ?? 0;
+                        return total > 0 ? (
+                          <Badge className='bg-blue-600 text-white border-none font-bold text-[10px] h-5 px-1.5 shadow-sm'>
+                            {total} / {item.jumlah}
+                          </Badge>
+                        ) : (
+                          <span className='text-[9px] text-muted-foreground italic'>
+                            -
+                          </span>
+                        );
+                      })()}
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const total =
+                          item.detail_pengiriman?.reduce(
+                            (sum, d) => sum + Number(d.jumlah_keluar),
+                            0
+                          ) ?? 0;
+                        return total > 0 ? (
+                          <Badge className='bg-teal-600 text-white border-none font-bold text-[10px] h-5 px-1.5 shadow-sm'>
+                            {total} / {item.jumlah}
+                          </Badge>
+                        ) : (
+                          <span className='text-[9px] text-muted-foreground italic'>
+                            -
+                          </span>
+                        );
+                      })()}
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const total =
+                          item.detail_pengiriman?.reduce(
+                            (sum, d) => sum + Number(d.jumlah_tersetting),
+                            0
+                          ) ?? 0;
+                        return total > 0 ? (
+                          <Badge className='bg-violet-600 text-white border-none font-bold text-[10px] h-5 px-1.5 shadow-sm'>
+                            {total} / {item.jumlah}
+                          </Badge>
+                        ) : (
+                          <span className='text-[9px] text-muted-foreground italic'>
+                            -
+                          </span>
+                        );
+                      })()}
                     </TableCell>
                   </TableRow>
                 ))
