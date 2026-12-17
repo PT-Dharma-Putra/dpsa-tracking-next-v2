@@ -350,19 +350,26 @@ export default function PerencanaanDetailPage() {
     format(new Date(), 'yyyy-MM-dd')
   );
   const [bjJumlah, setBjJumlah] = React.useState<number>(0);
-  const [bjFile, setBjFile] = React.useState<File | null>(null);
+  const [isBjDirectDelivery, setIsBjDirectDelivery] = React.useState(false);
+  const [bjKeterangan, setBjKeterangan] = React.useState('');
 
   const updateBjMutation = useMutation({
-    mutationFn: (payload: { tanggal: string; jumlah: number; file?: File | null }) =>
-      projectV2Service.updateBarangJadiMasuk(bjItem!.id, payload),
+    mutationFn: (payload: {
+      tanggal: string;
+      jumlah: number;
+      is_direct_delivery?: boolean;
+      keterangan?: string | null;
+    }) => projectV2Service.updateBarangJadiMasuk(bjItem!.id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ['project-v2-items', projectId],
       });
+      queryClient.invalidateQueries({ queryKey: ['projects-v2', projectId] });
       toast.success('Barang Masuk recorded');
       setIsBjDialogOpen(false);
       setBjJumlah(0);
-      setBjFile(null);
+      setIsBjDirectDelivery(false);
+      setBjKeterangan('');
     },
     onError: () => {
       toast.error('Failed to record Barang Masuk');
@@ -384,16 +391,18 @@ export default function PerencanaanDetailPage() {
     }
 
     updateBjMutation.mutate({
-      tanggal: bjTanggal,
+      tanggal: isBjDirectDelivery ? format(new Date(), 'yyyy-MM-dd') : bjTanggal,
       jumlah: bjJumlah,
-      file: bjFile,
+      is_direct_delivery: isBjDirectDelivery,
+      keterangan: bjKeterangan,
     });
   };
 
   const openBjDialog = (item: ProjectItemV2) => {
     setBjItem(item);
     setBjJumlah(0);
-    setBjFile(null);
+    setIsBjDirectDelivery(false);
+    setBjKeterangan('');
     setIsBjDialogOpen(true);
   };
 
@@ -2959,8 +2968,8 @@ export default function PerencanaanDetailPage() {
 
       {/* Barang Jadi Masuk Dialog */}
       <AlertDialog open={isBjDialogOpen} onOpenChange={setIsBjDialogOpen}>
-        <AlertDialogContent className='max-w-md'>
-          <AlertDialogHeader>
+        <AlertDialogContent className='max-w-md max-h-[90vh] flex flex-col overflow-hidden'>
+          <AlertDialogHeader className='shrink-0'>
             <AlertDialogTitle className='flex items-center gap-2'>
               <ListChecks className='h-5 w-5 text-blue-500' />
               Record Barang Masuk Lengkap
@@ -2970,23 +2979,39 @@ export default function PerencanaanDetailPage() {
               <strong>{bjItem?.item}</strong>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className='grid gap-4 py-4'>
+          <div className='flex flex-col gap-4 py-4 overflow-y-auto flex-1 pr-1'>
             {bjItem?.barang_jadi_masuk &&
               bjItem.barang_jadi_masuk.length > 0 && (
                 <div className='bg-neutral-50 rounded-lg p-3 border border-neutral-100 mb-2'>
                   <Label className='text-[10px] uppercase text-neutral-500 font-bold mb-2 block'>
                     Riwayat Masuk Sebelumnya
                   </Label>
-                  <div className='space-y-2'>
+                  <div className='max-h-48 overflow-y-auto space-y-2 pr-1'>
                     {bjItem.barang_jadi_masuk.map((record, i) => (
                       <div
                         key={i}
                         className='flex justify-between items-center text-xs border-b border-neutral-100 last:border-0 pb-1 last:pb-0'
                       >
-                        <span className='text-neutral-600'>
-                          {format(new Date(record.tanggal), 'dd MMM yyyy')}
-                        </span>
+                        <div className='flex items-center gap-1.5'>
+                          <span className='text-neutral-600'>
+                            {format(new Date(record.tanggal), 'dd MMM yyyy')}
+                          </span>
+                          {record.is_direct_delivery ? (
+                            <Badge variant='outline' className='bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0'>
+                              Direct to Site
+                            </Badge>
+                          ) : (
+                            <Badge variant='outline' className='bg-blue-50 text-blue-700 border-blue-200 text-[9px] px-1.5 py-0'>
+                              Gudang
+                            </Badge>
+                          )}
+                        </div>
                         <div className='flex items-center gap-2'>
+                          {record.keterangan && (
+                            <span className='text-[10px] text-muted-foreground truncate max-w-[120px]' title={record.keterangan}>
+                              {record.keterangan}
+                            </span>
+                          )}
                           {record.file_setrim && (
                             <a
                               href={`${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace('/api', '')}/storage/${record.file_setrim}`}
@@ -3003,30 +3028,55 @@ export default function PerencanaanDetailPage() {
                         </div>
                       </div>
                     ))}
-                    <div className='flex justify-between text-xs pt-1 font-bold border-t border-neutral-200'>
-                      <span>Total Saat Ini</span>
-                      <span className='text-neutral-900'>
-                        {bjItem.barang_jadi_masuk.reduce(
-                          (sum, r) => sum + Number(r.jumlah),
-                          0
-                        )}{' '}
-                        / {bjItem.jumlah}
-                      </span>
-                    </div>
+                  </div>
+                  <div className='flex justify-between text-xs pt-2 mt-2 font-bold border-t border-neutral-200'>
+                    <span>Total Saat Ini</span>
+                    <span className='text-neutral-900'>
+                      {bjItem.barang_jadi_masuk.reduce(
+                        (sum, r) => sum + Number(r.jumlah),
+                        0
+                      )}{' '}
+                      / {bjItem.jumlah}
+                    </span>
                   </div>
                 </div>
               )}
-            <div className='space-y-2'>
-              <Label>Tanggal Masuk</Label>
-              <Input
-                type='date'
-                value={bjTanggal}
-                onChange={(e) => setBjTanggal(e.target.value)}
-                className='text-xs'
+
+            {/* Checkbox Bypass Gudang BJ (Direct Delivery) */}
+            <div className='flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 bg-neutral-50/70'>
+              <Checkbox
+                id='isDirectDelivery'
+                checked={isBjDirectDelivery}
+                onCheckedChange={(checked) => setIsBjDirectDelivery(Boolean(checked))}
+                className='mt-0.5'
               />
+              <div className='space-y-1'>
+                <Label
+                  htmlFor='isDirectDelivery'
+                  className='text-xs font-bold text-neutral-800 cursor-pointer flex items-center gap-1.5'
+                >
+                  <Truck className='h-3.5 w-3.5 text-emerald-600' />
+                  Barang Langsung Dikirim ke Lokasi (Bypass Gudang BJ)
+                </Label>
+                <p className='text-[11px] text-muted-foreground leading-relaxed'>
+                  Centang jika barang langsung dikirim ke lokasi/site tanpa masuk ke gudang fisik. Persentase Gudang BJ tetap bertambah 100%. Data pengiriman tetap diinput di menu Pengiriman.
+                </p>
+              </div>
             </div>
+
+            {!isBjDirectDelivery && (
+              <div className='space-y-2'>
+                <Label className='text-xs font-semibold'>Tanggal Masuk</Label>
+                <Input
+                  type='date'
+                  value={bjTanggal}
+                  onChange={(e) => setBjTanggal(e.target.value)}
+                  className='text-xs'
+                />
+              </div>
+            )}
             <div className='space-y-2'>
-              <Label>Jumlah Barang Baru</Label>
+              <Label className='text-xs font-semibold'>Jumlah Barang Baru</Label>
               <div className='flex items-center gap-4'>
                 <Input
                   type='number'
@@ -3054,20 +3104,24 @@ export default function PerencanaanDetailPage() {
               </div>
             </div>
             <div className='space-y-2'>
-              <Label>File Setrim Barang Jadi</Label>
+              <Label className='text-xs font-semibold'>Keterangan / Catatan (Opsional)</Label>
               <Input
-                type='file'
-                onChange={(e) => setBjFile(e.target.files?.[0] || null)}
+                type='text'
+                placeholder={isBjDirectDelivery ? 'Contoh: Dikirim langsung oleh vendor via ekspedisi...' : 'Catatan barang masuk...'}
+                value={bjKeterangan}
+                onChange={(e) => setBjKeterangan(e.target.value)}
                 className='text-xs'
               />
             </div>
           </div>
-          <AlertDialogFooter>
+          <AlertDialogFooter className='shrink-0'>
             <AlertDialogCancel onClick={() => setIsBjDialogOpen(false)}>
               Cancel
             </AlertDialogCancel>
             <Button
-              className='bg-blue-600 hover:bg-blue-700'
+              className={`${
+                isBjDirectDelivery ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+              } text-white`}
               onClick={handleBjUpdate}
               disabled={
                 updateBjMutation.isPending ||
@@ -3085,7 +3139,7 @@ export default function PerencanaanDetailPage() {
               ) : (
                 <CheckCircle2 className='mr-2 h-4 w-4' />
               )}
-              Record Barang
+              {isBjDirectDelivery ? 'Record Direct Delivery' : 'Record Barang'}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -3096,8 +3150,8 @@ export default function PerencanaanDetailPage() {
         open={isPackingDialogOpen}
         onOpenChange={setIsPackingDialogOpen}
       >
-        <AlertDialogContent className='max-w-md'>
-          <AlertDialogHeader>
+        <AlertDialogContent className='max-w-md max-h-[90vh] flex flex-col overflow-hidden'>
+          <AlertDialogHeader className='shrink-0'>
             <AlertDialogTitle className='flex items-center gap-2'>
               <Package className='h-5 w-5 text-orange-500' />
               Record Packing
@@ -3107,7 +3161,7 @@ export default function PerencanaanDetailPage() {
               <strong>{packingItem?.item}</strong>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className='grid gap-4 py-4'>
+          <div className='flex flex-col gap-4 py-4 overflow-y-auto flex-1 pr-1'>
             {packingItem &&
               packingItem.barang_jadi_terpacking &&
               packingItem.barang_jadi_terpacking.length > 0 && (
@@ -3115,7 +3169,7 @@ export default function PerencanaanDetailPage() {
                   <Label className='text-[10px] uppercase text-orange-700 font-bold mb-2 block'>
                     Riwayat Packing Sebelumnya
                   </Label>
-                  <div className='space-y-2'>
+                  <div className='max-h-48 overflow-y-auto space-y-2 pr-1'>
                     {packingItem.barang_jadi_terpacking.map((record, i) => (
                       <div
                         key={i}
@@ -3129,16 +3183,16 @@ export default function PerencanaanDetailPage() {
                         </span>
                       </div>
                     ))}
-                    <div className='flex justify-between text-xs pt-1 font-bold border-t border-orange-200'>
-                      <span>Total Saat Ini</span>
-                      <span className='text-orange-900'>
-                        {packingItem.barang_jadi_terpacking.reduce(
-                          (sum, r) => sum + Number(r.jumlah),
-                          0
-                        )}{' '}
-                        / {packingItem.jumlah}
-                      </span>
-                    </div>
+                  </div>
+                  <div className='flex justify-between text-xs pt-2 mt-2 font-bold border-t border-orange-200'>
+                    <span>Total Saat Ini</span>
+                    <span className='text-orange-900'>
+                      {packingItem.barang_jadi_terpacking.reduce(
+                        (sum, r) => sum + Number(r.jumlah),
+                        0
+                      )}{' '}
+                      / {packingItem.jumlah}
+                    </span>
                   </div>
                 </div>
               )}
@@ -3180,7 +3234,7 @@ export default function PerencanaanDetailPage() {
               </div>
             </div>
           </div>
-          <AlertDialogFooter>
+          <AlertDialogFooter className='shrink-0'>
             <AlertDialogCancel onClick={() => setIsPackingDialogOpen(false)}>
               Cancel
             </AlertDialogCancel>

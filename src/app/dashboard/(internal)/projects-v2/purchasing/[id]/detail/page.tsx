@@ -500,7 +500,7 @@ export default function PurchasingDetailPage() {
     }
 
     updateBjMutation.mutate({
-      tanggal: bjTanggal,
+      tanggal: isBjDirectDelivery ? format(new Date(), 'yyyy-MM-dd') : bjTanggal,
       jumlah: bjJumlah,
       is_direct_delivery: isBjDirectDelivery,
       keterangan: bjKeterangan,
@@ -2822,8 +2822,8 @@ export default function PurchasingDetailPage() {
 
       {/* Barang Jadi Masuk Dialog */}
       <AlertDialog open={isBjDialogOpen} onOpenChange={setIsBjDialogOpen}>
-        <AlertDialogContent className='max-w-md'>
-          <AlertDialogHeader>
+        <AlertDialogContent className='max-w-md max-h-[90vh] flex flex-col overflow-hidden'>
+          <AlertDialogHeader className='shrink-0'>
             <AlertDialogTitle className='flex items-center gap-2'>
               <ListChecks className='h-5 w-5 text-blue-500' />
               Record Barang Masuk Lengkap
@@ -2833,14 +2833,14 @@ export default function PurchasingDetailPage() {
               <strong>{bjItem?.item}</strong>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className='grid gap-4 py-4'>
+          <div className='flex flex-col gap-4 py-4 overflow-y-auto flex-1 pr-1'>
             {bjItem?.barang_jadi_masuk &&
               bjItem.barang_jadi_masuk.length > 0 && (
                 <div className='bg-neutral-50 rounded-lg p-3 border border-neutral-100 mb-2'>
                   <Label className='text-[10px] uppercase text-neutral-500 font-bold mb-2 block'>
                     Riwayat Masuk Sebelumnya
                   </Label>
-                  <div className='space-y-2'>
+                  <div className='max-h-48 overflow-y-auto space-y-2 pr-1'>
                     {bjItem.barang_jadi_masuk.map((record, i) => (
                       <div
                         key={i}
@@ -2872,16 +2872,16 @@ export default function PurchasingDetailPage() {
                         </div>
                       </div>
                     ))}
-                    <div className='flex justify-between text-xs pt-1 font-bold border-t border-neutral-200'>
-                      <span>Total Saat Ini</span>
-                      <span className='text-neutral-900'>
-                        {bjItem.barang_jadi_masuk.reduce(
-                          (sum, r) => sum + Number(r.jumlah),
-                          0
-                        )}{' '}
-                        / {bjItem.jumlah}
-                      </span>
-                    </div>
+                  </div>
+                  <div className='flex justify-between text-xs pt-2 mt-2 font-bold border-t border-neutral-200'>
+                    <span>Total Saat Ini</span>
+                    <span className='text-neutral-900'>
+                      {bjItem.barang_jadi_masuk.reduce(
+                        (sum, r) => sum + Number(r.jumlah),
+                        0
+                      )}{' '}
+                      / {bjItem.jumlah}
+                    </span>
                   </div>
                 </div>
               )}
@@ -2908,17 +2908,17 @@ export default function PurchasingDetailPage() {
               </div>
             </div>
 
-            <div className='space-y-2'>
-              <Label className='text-xs font-semibold'>
-                {isBjDirectDelivery ? 'Tanggal Pengiriman / Penyelesaian' : 'Tanggal Masuk'}
-              </Label>
-              <Input
-                type='date'
-                value={bjTanggal}
-                onChange={(e) => setBjTanggal(e.target.value)}
-                className='text-xs'
-              />
-            </div>
+            {!isBjDirectDelivery && (
+              <div className='space-y-2'>
+                <Label className='text-xs font-semibold'>Tanggal Masuk</Label>
+                <Input
+                  type='date'
+                  value={bjTanggal}
+                  onChange={(e) => setBjTanggal(e.target.value)}
+                  className='text-xs'
+                />
+              </div>
+            )}
 
             <div className='space-y-2'>
               <Label className='text-xs font-semibold'>Jumlah Barang</Label>
@@ -2960,7 +2960,7 @@ export default function PurchasingDetailPage() {
               />
             </div>
           </div>
-          <AlertDialogFooter>
+          <AlertDialogFooter className='shrink-0'>
             <AlertDialogCancel onClick={() => setIsBjDialogOpen(false)}>
               Cancel
             </AlertDialogCancel>
