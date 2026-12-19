@@ -114,11 +114,14 @@ import {
 const DEFAULT_LINK_GAMBAR_KERJA =
   "https://drive.google.com/drive/folders/12bicpEkDijxxBN2EWOvO8DFLocjCvfaX?usp=sharing";
 
-const GOOGLE_DRIVE_FILE_URL_REGEX =
-  /^https?:\/\/drive\.google\.com\/file\/(?:u\/\d+\/)?d\/[a-zA-Z0-9_-]{10,}(?:\/(?:view|preview|edit)?)?(?:\?.*)?$/;
+const FORBIDDEN_DRIVE_FOLDER_ID = "12bicpEkDijxxBN2EWOvO8DFLocjCvfaX";
 
-const isValidGoogleDriveFileUrl = (url: string): boolean => {
-  return GOOGLE_DRIVE_FILE_URL_REGEX.test(url.trim());
+const isForbiddenGkUrl = (url: string): boolean => {
+  const trimmed = url.trim();
+  return (
+    trimmed === DEFAULT_LINK_GAMBAR_KERJA ||
+    trimmed.includes(FORBIDDEN_DRIVE_FOLDER_ID)
+  );
 };
 
 function CopyableCode({ code }: { code: string }) {
@@ -603,9 +606,13 @@ export default function EngineerDetailPage() {
   const handleGkUpload = () => {
     if (!gkItem) return;
     if (gkInputType === "url") {
-      if (typeof gkFile !== "string" || !isValidGoogleDriveFileUrl(gkFile)) {
+      if (typeof gkFile !== "string" || !gkFile.trim()) {
+        toast.error("Link gambar kerja wajib diisi");
+        return;
+      }
+      if (isForbiddenGkUrl(gkFile)) {
         toast.error(
-          "Link gambar kerja harus berupa tautan file Google Drive (bukan folder)",
+          "Link default tidak diperbolehkan. Silakan ganti dengan link gambar kerja yang sesuai.",
         );
         return;
       }
@@ -1885,26 +1892,20 @@ export default function EngineerDetailPage() {
                   type="text"
                   value={typeof gkFile === "string" ? gkFile : ""}
                   onChange={(e) => setGkFile(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                  placeholder="Paste link here..."
                   className={cn(
                     "text-xs",
                     typeof gkFile === "string" &&
-                      gkFile.trim().length > 0 &&
-                      !isValidGoogleDriveFileUrl(gkFile) &&
+                      isForbiddenGkUrl(gkFile) &&
                       "border-red-500 focus-visible:ring-red-500",
                   )}
                 />
-                {typeof gkFile === "string" &&
-                  gkFile.trim().length > 0 &&
-                  !isValidGoogleDriveFileUrl(gkFile) && (
-                    <p className="text-[11px] text-red-600 leading-snug">
-                      Link harus mengarah ke <strong>file</strong> Google Drive
-                      (bukan folder). Contoh:{" "}
-                      <span className="font-mono break-all">
-                        https://drive.google.com/file/d/.../view?usp=sharing
-                      </span>
-                    </p>
-                  )}
+                {typeof gkFile === "string" && isForbiddenGkUrl(gkFile) && (
+                  <p className="text-[11px] text-red-600 leading-snug">
+                    Link default tidak dapat digunakan. Silakan ganti dengan
+                    link gambar kerja yang sesuai.
+                  </p>
+                )}
               </div>
             ) : (
               <div key="file-input" className="space-y-2">
@@ -1979,7 +1980,8 @@ export default function EngineerDetailPage() {
                 !gkFile ||
                 (gkInputType === "url" &&
                   (typeof gkFile !== "string" ||
-                    !isValidGoogleDriveFileUrl(gkFile)))
+                    !gkFile.trim() ||
+                    isForbiddenGkUrl(gkFile)))
               }
             >
               {uploadGkMutation.isPending && (
@@ -2064,24 +2066,19 @@ export default function EngineerDetailPage() {
                   type="text"
                   value={typeof bulkGkFile === "string" ? bulkGkFile : ""}
                   onChange={(e) => setBulkGkFile(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                  placeholder="Paste link here..."
                   className={cn(
                     "text-xs",
                     typeof bulkGkFile === "string" &&
-                      bulkGkFile.trim().length > 0 &&
-                      !isValidGoogleDriveFileUrl(bulkGkFile) &&
+                      isForbiddenGkUrl(bulkGkFile) &&
                       "border-red-500 focus-visible:ring-red-500",
                   )}
                 />
                 {typeof bulkGkFile === "string" &&
-                  bulkGkFile.trim().length > 0 &&
-                  !isValidGoogleDriveFileUrl(bulkGkFile) && (
+                  isForbiddenGkUrl(bulkGkFile) && (
                     <p className="text-[11px] text-red-600 leading-snug">
-                      Link harus mengarah ke <strong>file</strong> Google Drive
-                      (bukan folder). Contoh:{" "}
-                      <span className="font-mono break-all">
-                        https://drive.google.com/file/d/.../view?usp=sharing
-                      </span>
+                      Link default tidak dapat digunakan. Silakan ganti dengan
+                      link gambar kerja yang sesuai.
                     </p>
                   )}
               </div>
@@ -2143,12 +2140,13 @@ export default function EngineerDetailPage() {
               className="bg-orange-600 hover:bg-orange-700"
               onClick={() => {
                 if (bulkGkInputType === "url") {
-                  if (
-                    typeof bulkGkFile !== "string" ||
-                    !isValidGoogleDriveFileUrl(bulkGkFile)
-                  ) {
+                  if (typeof bulkGkFile !== "string" || !bulkGkFile.trim()) {
+                    toast.error("Link gambar kerja wajib diisi");
+                    return;
+                  }
+                  if (isForbiddenGkUrl(bulkGkFile)) {
                     toast.error(
-                      "Link gambar kerja harus berupa tautan file Google Drive (bukan folder)",
+                      "Link default tidak diperbolehkan. Silakan ganti dengan link gambar kerja yang sesuai.",
                     );
                     return;
                   }
@@ -2178,7 +2176,8 @@ export default function EngineerDetailPage() {
                 !bulkGkFile ||
                 (bulkGkInputType === "url" &&
                   (typeof bulkGkFile !== "string" ||
-                    !isValidGoogleDriveFileUrl(bulkGkFile)))
+                    !bulkGkFile.trim() ||
+                    isForbiddenGkUrl(bulkGkFile)))
               }
             >
               {bulkUploadGkMutation.isPending && (
