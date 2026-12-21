@@ -3,6 +3,13 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+    ColumnDef,
+    VisibilityState,
+    flexRender,
+    getCoreRowModel,
+    useReactTable,
+} from "@tanstack/react-table";
+import {
     Plus,
     Pencil,
     Trash2,
@@ -15,6 +22,8 @@ import {
     Building2,
     ChevronLeft,
     ChevronRight,
+    ChevronDown,
+    Columns3,
     Calendar,
     AlertCircle,
 } from "lucide-react";
@@ -33,6 +42,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
     Select,
     SelectContent,
@@ -58,6 +76,17 @@ import {
 } from "@/features/list-spk-masuk/services/list-spk-masuk-service";
 import { ListSpkMasukFormDialog } from "./list-spk-masuk-form-dialog";
 
+interface SpkColumnMeta {
+    label: string;
+    headerClassName?: string;
+    cellClassName?: string;
+    skeletonCellClassName?: string;
+    skeletonRender?: () => React.ReactNode;
+}
+
+const COLUMN_VISIBILITY_STORAGE_KEY = "list-spk-masuk-column-visibility";
+const LOCKED_COLUMNS = new Set(["no", "no_spk", "actions"]);
+
 export function ListSpkMasukTable() {
     const queryClient = useQueryClient();
 
@@ -68,6 +97,44 @@ export function ListSpkMasukTable() {
     const [debouncedSearch, setDebouncedSearch] = React.useState("");
     const [marketingFilter, setMarketingFilter] = React.useState<string>("all");
     const [uploadFilter, setUploadFilter] = React.useState<string>("all");
+
+    // Column visibility state (persisted to localStorage safely after mount)
+    const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
+    const [isVisibilityHydrated, setIsVisibilityHydrated] = React.useState(false);
+
+    React.useEffect(() => {
+        try {
+            const saved = window.localStorage.getItem(COLUMN_VISIBILITY_STORAGE_KEY);
+            if (saved) {
+                const parsed = JSON.parse(saved) as VisibilityState;
+                if (parsed && typeof parsed === "object") {
+                    const sanitized: VisibilityState = {};
+                    for (const [key, value] of Object.entries(parsed)) {
+                        if (!LOCKED_COLUMNS.has(key) && typeof value === "boolean") {
+                            sanitized[key] = value;
+                        }
+                    }
+                    setColumnVisibility(sanitized);
+                }
+            }
+        } catch {
+            // Ignore malformed storage values
+        } finally {
+            setIsVisibilityHydrated(true);
+        }
+    }, []);
+
+    React.useEffect(() => {
+        if (!isVisibilityHydrated) return;
+        try {
+            window.localStorage.setItem(
+                COLUMN_VISIBILITY_STORAGE_KEY,
+                JSON.stringify(columnVisibility)
+            );
+        } catch {
+            // Ignore storage write errors
+        }
+    }, [columnVisibility, isVisibilityHydrated]);
 
     // Modal state
     const [isFormOpen, setIsFormOpen] = React.useState(false);
@@ -128,17 +195,17 @@ export function ListSpkMasukTable() {
         setIsFormOpen(true);
     };
 
-    const handleEdit = (item: ListSpkMasuk) => {
+    const handleEdit = React.useCallback((item: ListSpkMasuk) => {
         setSelectedItem(item);
         setIsFormOpen(true);
-    };
+    }, []);
 
-    const handleDelete = (item: ListSpkMasuk) => {
+    const handleDelete = React.useCallback((item: ListSpkMasuk) => {
         setItemToDelete(item);
         setIsDeleteDialogOpen(true);
-    };
+    }, []);
 
-    const formatDateSafe = (dateString?: string | null) => {
+    const formatDateSafe = React.useCallback((dateString?: string | null) => {
         if (!dateString) return "-";
         try {
             const parsed = parseISO(dateString);
@@ -146,22 +213,282 @@ export function ListSpkMasukTable() {
         } catch {
             return dateString;
         }
-    };
+    }, []);
 
-    const items = response?.data || [];
-    const meta = response?.meta || {
-        current_page: 1,
-        last_page: 1,
-        per_page: perPage,
-        total: 0,
-        from: 0,
-        to: 0,
-    };
+    const items = React.useMemo(() => response?.data || [], [response?.data]);
+    const meta = React.useMemo(
+        () =>
+            response?.meta || {
+                current_page: 1,
+                last_page: 1,
+                per_page: perPage,
+                total: 0,
+                from: 0,
+                to: 0,
+            },
+        [response?.meta, perPage]
+    );
     const stats = response?.stats || {
         total: meta.total || 0,
         uploaded: 0,
         not_uploaded: 0,
     };
+
+    const columns = React.useMemo<ColumnDef<ListSpkMasuk>[]>(
+        () => [
+            {
+                id: "no",
+                header: "No",
+                enableHiding: false,
+                meta: {
+                    label: "No",
+                    headerClassName:
+                        "w-[52px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 first:pl-4",
+                    cellClassName:
+                        "py-2.5 first:pl-4 text-center font-medium text-neutral-400 text-xs",
+                    skeletonCellClassName: "py-3 first:pl-4 text-center",
+                    skeletonRender: () => (
+                        <div className="h-3 w-5 bg-neutral-100 rounded animate-pulse mx-auto" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) => (meta.current_page - 1) * meta.per_page + row.index + 1,
+            },
+            {
+                id: "tanggal_spk_masuk",
+                accessorKey: "tanggal_spk_masuk",
+                header: "Tgl Masuk",
+                enableHiding: true,
+                meta: {
+                    label: "Tgl Masuk",
+                    headerClassName:
+                        "min-w-[115px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName:
+                        "py-2.5 font-medium whitespace-nowrap text-xs text-neutral-600",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-3 w-20 bg-neutral-100 rounded animate-pulse" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) => (
+                    <div className="flex items-center gap-1.5">
+                        <Calendar className="h-3 w-3 text-neutral-400 shrink-0" />
+                        <span>{formatDateSafe(row.original.tanggal_spk_masuk)}</span>
+                    </div>
+                ),
+            },
+            {
+                id: "no_spk",
+                accessorKey: "no_spk",
+                header: "No. SPK",
+                enableHiding: false,
+                meta: {
+                    label: "No. SPK",
+                    headerClassName:
+                        "min-w-[155px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName:
+                        "py-2.5 text-[13px] font-semibold text-neutral-900 group-hover:text-orange-600 transition-colors",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-3.5 w-32 bg-neutral-100 rounded animate-pulse" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) => row.original.no_spk,
+            },
+            {
+                id: "nama_projek",
+                accessorKey: "nama_projek",
+                header: "Nama Projek",
+                enableHiding: true,
+                meta: {
+                    label: "Nama Projek",
+                    headerClassName:
+                        "min-w-[200px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName:
+                        "py-2.5 text-neutral-700 text-xs font-medium max-w-[240px] truncate",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-3.5 w-40 bg-neutral-100 rounded animate-pulse" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) => (
+                    <span className="block truncate" title={row.original.nama_projek}>
+                        {row.original.nama_projek}
+                    </span>
+                ),
+            },
+            {
+                id: "client",
+                accessorFn: (row) => row.client?.name ?? "",
+                header: "Client",
+                enableHiding: true,
+                meta: {
+                    label: "Client",
+                    headerClassName:
+                        "min-w-[160px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName: "py-2.5 text-xs",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-3.5 w-28 bg-neutral-100 rounded animate-pulse" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) => (
+                    <div className="flex items-center gap-1.5">
+                        <Building2 className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                        <span
+                            className="font-medium text-neutral-700 truncate max-w-[170px]"
+                            title={row.original.client?.name}
+                        >
+                            {row.original.client?.name || "-"}
+                        </span>
+                    </div>
+                ),
+            },
+            {
+                id: "marketing",
+                accessorFn: (row) => row.marketing?.name ?? "",
+                header: "Marketing",
+                enableHiding: true,
+                meta: {
+                    label: "Marketing",
+                    headerClassName:
+                        "min-w-[135px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName: "py-2.5 text-xs",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-3 w-24 bg-neutral-100 rounded animate-pulse" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) =>
+                    row.original.marketing ? (
+                        <div className="flex items-center gap-1.5">
+                            <UserIcon className="h-3.5 w-3.5 text-orange-500 shrink-0" />
+                            <span className="text-neutral-700 font-medium">
+                                {row.original.marketing.name}
+                            </span>
+                        </div>
+                    ) : (
+                        <span className="text-neutral-300">-</span>
+                    ),
+            },
+            {
+                id: "is_uploaded",
+                accessorKey: "is_uploaded",
+                header: "Status Upload",
+                enableHiding: true,
+                meta: {
+                    label: "Status Upload",
+                    headerClassName:
+                        "text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName: "py-2.5 text-center",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-5 w-24 bg-neutral-100 rounded-full animate-pulse mx-auto" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) =>
+                    row.original.is_uploaded ? (
+                        <Badge
+                            variant="outline"
+                            className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none border bg-emerald-50 text-emerald-700 border-emerald-200"
+                        >
+                            <span className="w-1.5 h-1.5 rounded-full mr-1 bg-emerald-500" />
+                            Sudah Upload
+                        </Badge>
+                    ) : (
+                        <Badge
+                            variant="outline"
+                            className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none border bg-amber-50 text-amber-700 border-amber-200"
+                        >
+                            <span className="w-1.5 h-1.5 rounded-full mr-1 bg-amber-500" />
+                            Belum Upload
+                        </Badge>
+                    ),
+            },
+            {
+                id: "tanggal_upload",
+                accessorKey: "tanggal_upload",
+                header: "Tgl Upload",
+                enableHiding: true,
+                meta: {
+                    label: "Tgl Upload",
+                    headerClassName:
+                        "min-w-[115px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500",
+                    cellClassName: "py-2.5 text-xs text-neutral-500 whitespace-nowrap",
+                    skeletonCellClassName: "py-3",
+                    skeletonRender: () => (
+                        <div className="h-3 w-20 bg-neutral-100 rounded animate-pulse" />
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) =>
+                    row.original.tanggal_upload ? (
+                        formatDateSafe(row.original.tanggal_upload)
+                    ) : (
+                        <span className="text-neutral-300">-</span>
+                    ),
+            },
+            {
+                id: "actions",
+                header: "Aksi",
+                enableHiding: false,
+                meta: {
+                    label: "Aksi",
+                    headerClassName:
+                        "w-[90px] text-right h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 last:pr-4",
+                    cellClassName: "py-2.5 last:pr-4 text-right",
+                    skeletonCellClassName: "py-3 last:pr-4",
+                    skeletonRender: () => (
+                        <div className="flex justify-end gap-1">
+                            <div className="h-7 w-7 bg-neutral-100 rounded-md animate-pulse" />
+                            <div className="h-7 w-7 bg-neutral-100 rounded-md animate-pulse" />
+                        </div>
+                    ),
+                } satisfies SpkColumnMeta,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(row.original)}
+                            className="h-7 w-7 text-neutral-500 hover:text-orange-600 hover:bg-orange-50"
+                            title="Edit Data"
+                        >
+                            <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(row.original)}
+                            className="h-7 w-7 text-neutral-500 hover:text-red-600 hover:bg-red-50"
+                            title="Hapus Data"
+                        >
+                            <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                    </div>
+                ),
+            },
+        ],
+        [meta.current_page, meta.per_page, formatDateSafe, handleEdit, handleDelete]
+    );
+
+    const table = useReactTable({
+        data: items,
+        columns,
+        getCoreRowModel: getCoreRowModel(),
+        onColumnVisibilityChange: setColumnVisibility,
+        state: {
+            columnVisibility,
+        },
+        getRowId: (row) => String(row.id),
+    });
+
+    const visibleColumns = table.getVisibleLeafColumns();
+    const visibleColumnCount = visibleColumns.length;
+    const hideableColumns = table
+        .getAllColumns()
+        .filter((column) => column.getCanHide());
+    const hiddenColumnCount = hideableColumns.filter(
+        (column) => !column.getIsVisible()
+    ).length;
 
     const statCards = [
         {
@@ -324,14 +651,73 @@ export function ListSpkMasukTable() {
                             </div>
                         </div>
 
-                        <Button
-                            onClick={handleCreate}
-                            size="sm"
-                            className="h-8 bg-orange-600 hover:bg-orange-700 text-white shadow-sm text-xs font-semibold shrink-0 self-start md:self-auto"
-                        >
-                            <Plus className="mr-1.5 h-3.5 w-3.5" />
-                            Tambah Data
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50 text-xs font-medium shrink-0"
+                                    >
+                                        <Columns3 className="mr-1.5 h-3.5 w-3.5 text-neutral-500" />
+                                        Customize Columns
+                                        {hiddenColumnCount > 0 && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="ml-1.5 h-4 px-1.5 text-[10px] font-semibold bg-orange-100 text-orange-700 hover:bg-orange-100"
+                                            >
+                                                {hideableColumns.length - hiddenColumnCount}/{hideableColumns.length}
+                                            </Badge>
+                                        )}
+                                        <ChevronDown className="ml-1.5 h-3.5 w-3.5 text-neutral-400" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48">
+                                    <DropdownMenuLabel className="text-xs font-semibold text-neutral-600">
+                                        Tampilkan Kolom
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuSeparator />
+                                    {hideableColumns.map((column) => {
+                                        const colMeta = column.columnDef.meta as
+                                            | SpkColumnMeta
+                                            | undefined;
+                                        return (
+                                            <DropdownMenuCheckboxItem
+                                                key={column.id}
+                                                className="text-xs cursor-pointer"
+                                                checked={column.getIsVisible()}
+                                                onCheckedChange={(value) =>
+                                                    column.toggleVisibility(!!value)
+                                                }
+                                                onSelect={(e) => e.preventDefault()}
+                                            >
+                                                {colMeta?.label ?? column.id}
+                                            </DropdownMenuCheckboxItem>
+                                        );
+                                    })}
+                                    {hiddenColumnCount > 0 && (
+                                        <>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem
+                                                onClick={() => table.resetColumnVisibility()}
+                                                className="text-xs justify-center text-orange-600 focus:text-orange-700 font-medium cursor-pointer"
+                                            >
+                                                Reset Default
+                                            </DropdownMenuItem>
+                                        </>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+
+                            <Button
+                                onClick={handleCreate}
+                                size="sm"
+                                className="h-8 bg-orange-600 hover:bg-orange-700 text-white shadow-sm text-xs font-semibold shrink-0"
+                            >
+                                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                                Tambah Data
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
@@ -339,75 +725,66 @@ export function ListSpkMasukTable() {
                 <div className="overflow-x-auto">
                     <Table>
                         <TableHeader className="bg-neutral-50/60">
-                            <TableRow className="border-b border-neutral-100 hover:bg-transparent">
-                                <TableHead className="w-[52px] text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 first:pl-4">
-                                    No
-                                </TableHead>
-                                <TableHead className="min-w-[115px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    Tgl Masuk
-                                </TableHead>
-                                <TableHead className="min-w-[155px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    No. SPK
-                                </TableHead>
-                                <TableHead className="min-w-[200px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    Nama Projek
-                                </TableHead>
-                                <TableHead className="min-w-[160px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    Client
-                                </TableHead>
-                                <TableHead className="min-w-[135px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    Marketing
-                                </TableHead>
-                                <TableHead className="text-center h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    Status Upload
-                                </TableHead>
-                                <TableHead className="min-w-[115px] h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                    Tgl Upload
-                                </TableHead>
-                                <TableHead className="w-[90px] text-right h-9 text-[11px] font-bold uppercase tracking-wider text-neutral-500 last:pr-4">
-                                    Aksi
-                                </TableHead>
-                            </TableRow>
+                            {table.getHeaderGroups().map((headerGroup) => (
+                                <TableRow
+                                    key={headerGroup.id}
+                                    className="border-b border-neutral-100 hover:bg-transparent"
+                                >
+                                    {headerGroup.headers.map((header) => {
+                                        const colMeta = header.column.columnDef.meta as
+                                            | SpkColumnMeta
+                                            | undefined;
+                                        return (
+                                            <TableHead
+                                                key={header.id}
+                                                className={colMeta?.headerClassName}
+                                            >
+                                                {header.isPlaceholder
+                                                    ? null
+                                                    : flexRender(
+                                                          header.column.columnDef.header,
+                                                          header.getContext()
+                                                      )}
+                                            </TableHead>
+                                        );
+                                    })}
+                                </TableRow>
+                            ))}
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
                                 Array.from({ length: 5 }).map((_, i) => (
-                                    <TableRow key={i} className="border-b border-neutral-100 hover:bg-transparent">
-                                        <TableCell className="py-3 first:pl-4 text-center">
-                                            <div className="h-3 w-5 bg-neutral-100 rounded animate-pulse mx-auto" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-3 w-20 bg-neutral-100 rounded animate-pulse" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-3.5 w-32 bg-neutral-100 rounded animate-pulse" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-3.5 w-40 bg-neutral-100 rounded animate-pulse" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-3.5 w-28 bg-neutral-100 rounded animate-pulse" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-3 w-24 bg-neutral-100 rounded animate-pulse" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-5 w-24 bg-neutral-100 rounded-full animate-pulse mx-auto" />
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                            <div className="h-3 w-20 bg-neutral-100 rounded animate-pulse" />
-                                        </TableCell>
-                                        <TableCell className="py-3 last:pr-4">
-                                            <div className="flex justify-end gap-1">
-                                                <div className="h-7 w-7 bg-neutral-100 rounded-md animate-pulse" />
-                                                <div className="h-7 w-7 bg-neutral-100 rounded-md animate-pulse" />
-                                            </div>
-                                        </TableCell>
+                                    <TableRow
+                                        key={i}
+                                        className="border-b border-neutral-100 hover:bg-transparent"
+                                    >
+                                        {visibleColumns.map((column) => {
+                                            const colMeta = column.columnDef.meta as
+                                                | SpkColumnMeta
+                                                | undefined;
+                                            return (
+                                                <TableCell
+                                                    key={column.id}
+                                                    className={
+                                                        colMeta?.skeletonCellClassName ?? "py-3"
+                                                    }
+                                                >
+                                                    {colMeta?.skeletonRender ? (
+                                                        colMeta.skeletonRender()
+                                                    ) : (
+                                                        <div className="h-3 w-24 bg-neutral-100 rounded animate-pulse" />
+                                                    )}
+                                                </TableCell>
+                                            );
+                                        })}
                                     </TableRow>
                                 ))
                             ) : isError ? (
                                 <TableRow className="hover:bg-transparent">
-                                    <TableCell colSpan={9} className="h-48 text-center">
+                                    <TableCell
+                                        colSpan={visibleColumnCount}
+                                        className="h-48 text-center"
+                                    >
                                         <div className="flex flex-col items-center justify-center py-6">
                                             <div className="h-11 w-11 rounded-full bg-red-50 flex items-center justify-center mb-2.5">
                                                 <AlertCircle className="h-5 w-5 text-red-500" />
@@ -429,9 +806,12 @@ export function ListSpkMasukTable() {
                                         </div>
                                     </TableCell>
                                 </TableRow>
-                            ) : items.length === 0 ? (
+                            ) : table.getRowModel().rows.length === 0 ? (
                                 <TableRow className="hover:bg-transparent">
-                                    <TableCell colSpan={9} className="h-48 text-center">
+                                    <TableCell
+                                        colSpan={visibleColumnCount}
+                                        className="h-48 text-center"
+                                    >
                                         <div className="flex flex-col items-center justify-center py-6">
                                             <div className="h-11 w-11 rounded-full bg-neutral-50 border border-neutral-100 flex items-center justify-center mb-2.5">
                                                 <FileText className="h-5 w-5 text-neutral-300" />
@@ -440,111 +820,35 @@ export function ListSpkMasukTable() {
                                                 Belum ada data SPK Masuk
                                             </p>
                                             <p className="text-xs text-neutral-400">
-                                                Klik tombol &quot;Tambah SPK Masuk&quot; untuk mencatat data baru.
+                                                Klik tombol &quot;Tambah Data&quot; untuk mencatat data baru.
                                             </p>
                                         </div>
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                items.map((item, index) => {
-                                    const rowNumber = (meta.current_page - 1) * meta.per_page + index + 1;
-                                    return (
-                                        <TableRow
-                                            key={item.id}
-                                            className="group hover:bg-orange-50/30 border-b border-neutral-100 transition-colors"
-                                        >
-                                            <TableCell className="py-2.5 first:pl-4 text-center font-medium text-neutral-400 text-xs">
-                                                {rowNumber}
-                                            </TableCell>
-                                            <TableCell className="py-2.5 font-medium whitespace-nowrap text-xs text-neutral-600">
-                                                <div className="flex items-center gap-1.5">
-                                                    <Calendar className="h-3 w-3 text-neutral-400 shrink-0" />
-                                                    <span>{formatDateSafe(item.tanggal_spk_masuk)}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-2.5 text-[13px] font-semibold text-neutral-900 group-hover:text-orange-600 transition-colors">
-                                                {item.no_spk}
-                                            </TableCell>
-                                            <TableCell
-                                                className="py-2.5 text-neutral-700 text-xs font-medium max-w-[240px] truncate"
-                                                title={item.nama_projek}
-                                            >
-                                                {item.nama_projek}
-                                            </TableCell>
-                                            <TableCell className="py-2.5 text-xs">
-                                                <div className="flex items-center gap-1.5">
-                                                    <Building2 className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                                                    <span
-                                                        className="font-medium text-neutral-700 truncate max-w-[170px]"
-                                                        title={item.client?.name}
-                                                    >
-                                                        {item.client?.name || "-"}
-                                                    </span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-2.5 text-xs">
-                                                {item.marketing ? (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <UserIcon className="h-3.5 w-3.5 text-orange-500 shrink-0" />
-                                                        <span className="text-neutral-700 font-medium">
-                                                            {item.marketing.name}
-                                                        </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-neutral-300">-</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="py-2.5 text-center">
-                                                {item.is_uploaded ? (
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none border bg-emerald-50 text-emerald-700 border-emerald-200"
-                                                    >
-                                                        <span className="w-1.5 h-1.5 rounded-full mr-1 bg-emerald-500" />
-                                                        Sudah Upload
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="text-[10px] px-2 py-0 h-5 font-semibold shadow-none border bg-amber-50 text-amber-700 border-amber-200"
-                                                    >
-                                                        <span className="w-1.5 h-1.5 rounded-full mr-1 bg-amber-500" />
-                                                        Belum Upload
-                                                    </Badge>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="py-2.5 text-xs text-neutral-500 whitespace-nowrap">
-                                                {item.tanggal_upload ? (
-                                                    formatDateSafe(item.tanggal_upload)
-                                                ) : (
-                                                    <span className="text-neutral-300">-</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="py-2.5 last:pr-4 text-right">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => handleEdit(item)}
-                                                        className="h-7 w-7 text-neutral-500 hover:text-orange-600 hover:bg-orange-50"
-                                                        title="Edit Data"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => handleDelete(item)}
-                                                        className="h-7 w-7 text-neutral-500 hover:text-red-600 hover:bg-red-50"
-                                                        title="Hapus Data"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })
+                                table.getRowModel().rows.map((row) => (
+                                    <TableRow
+                                        key={row.id}
+                                        className="group hover:bg-orange-50/30 border-b border-neutral-100 transition-colors"
+                                    >
+                                        {row.getVisibleCells().map((cell) => {
+                                            const colMeta = cell.column.columnDef.meta as
+                                                | SpkColumnMeta
+                                                | undefined;
+                                            return (
+                                                <TableCell
+                                                    key={cell.id}
+                                                    className={colMeta?.cellClassName}
+                                                >
+                                                    {flexRender(
+                                                        cell.column.columnDef.cell,
+                                                        cell.getContext()
+                                                    )}
+                                                </TableCell>
+                                            );
+                                        })}
+                                    </TableRow>
+                                ))
                             )}
                         </TableBody>
                     </Table>
