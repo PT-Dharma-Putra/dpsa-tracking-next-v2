@@ -114,11 +114,14 @@ import {
 const DEFAULT_LINK_GAMBAR_KERJA =
   "https://drive.google.com/drive/folders/12bicpEkDijxxBN2EWOvO8DFLocjCvfaX?usp=sharing";
 
-const GOOGLE_DRIVE_FILE_URL_REGEX =
-  /^https?:\/\/drive\.google\.com\/file\/(?:u\/\d+\/)?d\/[a-zA-Z0-9_-]{10,}(?:\/(?:view|preview|edit)?)?(?:\?.*)?$/;
+const FORBIDDEN_DRIVE_FOLDER_ID = "12bicpEkDijxxBN2EWOvO8DFLocjCvfaX";
 
-const isValidGoogleDriveFileUrl = (url: string): boolean => {
-  return GOOGLE_DRIVE_FILE_URL_REGEX.test(url.trim());
+const isForbiddenGkUrl = (url: string): boolean => {
+  const trimmed = url.trim();
+  return (
+    trimmed === DEFAULT_LINK_GAMBAR_KERJA ||
+    trimmed.includes(FORBIDDEN_DRIVE_FOLDER_ID)
+  );
 };
 
 function CopyableCode({ code }: { code: string }) {
@@ -192,6 +195,8 @@ export default function EngineerDetailPage() {
   );
   const [selectedItemIds, setSelectedItemIds] = React.useState<number[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [picFilter, setPicFilter] = React.useState<string>("all");
+  const [onlyNotUploadedGk, setOnlyNotUploadedGk] = React.useState(false);
   const [sortConfig, setSortConfig] = React.useState<{
     key: string;
     direction: "asc" | "desc";
@@ -228,10 +233,72 @@ export default function EngineerDetailPage() {
     queryFn: () => projectV2Service.getProjectItems(projectId),
   });
 
+  const { picOptions, unassignedPicCount } = React.useMemo(() => {
+    if (!items) return { picOptions: [], unassignedPicCount: 0 };
+    const picMap = new Map<number, { id: number; name: string; count: number }>();
+    let unassigned = 0;
+
+    for (const item of items) {
+      if (item.pic_engineer_id && item.pic_engineer?.name) {
+        const existing = picMap.get(item.pic_engineer_id);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          picMap.set(item.pic_engineer_id, {
+            id: item.pic_engineer_id,
+            name: item.pic_engineer.name,
+            count: 1,
+          });
+        }
+      } else {
+        unassigned += 1;
+      }
+    }
+
+    const sorted = Array.from(picMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+
+    return { picOptions: sorted, unassignedPicCount: unassigned };
+  }, [items]);
+
+  React.useEffect(() => {
+    if (
+      picFilter !== "all" &&
+      picFilter !== "unassigned" &&
+      !picOptions.some((pic) => String(pic.id) === picFilter)
+    ) {
+      setPicFilter("all");
+    }
+  }, [picFilter, picOptions]);
+
+  const notUploadedGkCount = React.useMemo(() => {
+    if (!items) return 0;
+    let base = items;
+    if (picFilter === "unassigned") {
+      base = base.filter((item) => !item.pic_engineer_id);
+    } else if (picFilter !== "all") {
+      const picId = Number(picFilter);
+      base = base.filter((item) => item.pic_engineer_id === picId);
+    }
+    return base.filter((item) => !item.gambar_kerja?.file).length;
+  }, [items, picFilter]);
+
   const filteredItems = React.useMemo(() => {
     if (!items) return [];
 
     let result = items;
+
+    if (picFilter === "unassigned") {
+      result = result.filter((item) => !item.pic_engineer_id);
+    } else if (picFilter !== "all") {
+      const picId = Number(picFilter);
+      result = result.filter((item) => item.pic_engineer_id === picId);
+    }
+
+    if (onlyNotUploadedGk) {
+      result = result.filter((item) => !item.gambar_kerja?.file);
+    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -264,7 +331,7 @@ export default function EngineerDetailPage() {
     }
 
     return result;
-  }, [items, searchQuery, sortConfig]);
+  }, [items, picFilter, onlyNotUploadedGk, searchQuery, sortConfig]);
 
   const rowIsGrayList = React.useMemo(() => {
     let isGray = false;
@@ -603,9 +670,13 @@ export default function EngineerDetailPage() {
   const handleGkUpload = () => {
     if (!gkItem) return;
     if (gkInputType === "url") {
-      if (typeof gkFile !== "string" || !isValidGoogleDriveFileUrl(gkFile)) {
+      if (typeof gkFile !== "string" || !gkFile.trim()) {
+        toast.error("Link gambar kerja wajib diisi");
+        return;
+      }
+      if (isForbiddenGkUrl(gkFile)) {
         toast.error(
-          "Link gambar kerja harus berupa tautan file Google Drive (bukan folder)",
+          "Link default tidak diperbolehkan. Silakan ganti dengan link gambar kerja yang sesuai.",
         );
         return;
       }
@@ -1239,8 +1310,8 @@ export default function EngineerDetailPage() {
 
       {/* Items Table */}
       <Card className="border shadow-sm overflow-hidden">
-        <CardHeader className="pb-0 flex flex-row items-center justify-between bg-neutral-50/50 border-b">
-          <div className="py-4 px-2 flex flex-col sm:flex-row sm:items-center gap-4 w-full sm:w-auto">
+        <CardHeader className="pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-2 bg-neutral-50/50 border-b">
+          <div className="py-4 px-2 flex flex-col sm:flex-row sm:items-center gap-4 w-full lg:w-auto">
             <div>
               <CardTitle className="text-lg font-bold text-neutral-800 flex items-center gap-2">
                 <Package className="h-5 w-5 text-orange-500" />
@@ -1251,25 +1322,16 @@ export default function EngineerDetailPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 pr-2 flex-wrap sm:flex-nowrap justify-end w-full sm:w-auto pb-4 sm:pb-0">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
-              <Input
-                placeholder="Cari item, lantai, ruang..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-8 text-xs bg-white"
-              />
-            </div>
+          <div className="flex items-center gap-2.5 px-2 lg:pl-0 lg:pr-2 flex-wrap justify-start lg:justify-end w-full lg:w-auto pb-4 lg:pb-0">
             {selectedItemIds.length > 0 && (
-              <>
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">
                   {selectedItemIds.length} item dipilih
                 </span>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 bg-white"
+                  className="h-8 bg-white text-xs"
                   disabled={bulkUploadGkMutation.isPending}
                   onClick={() => {
                     setBulkGkInputType("url");
@@ -1278,9 +1340,9 @@ export default function EngineerDetailPage() {
                   }}
                 >
                   {bulkUploadGkMutation.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                   ) : (
-                    <ImageIcon className="h-3.5 w-3.5 mr-2" />
+                    <ImageIcon className="h-3.5 w-3.5 mr-1.5" />
                   )}
                   Set GK Massal
                 </Button>
@@ -1292,18 +1354,18 @@ export default function EngineerDetailPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 bg-white"
+                      className="h-8 bg-white text-xs"
                       disabled={bulkUpdatePicMutation.isPending}
                     >
                       {bulkUpdatePicMutation.isPending ? (
-                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                       ) : (
-                        <User className="h-3.5 w-3.5 mr-2" />
+                        <User className="h-3.5 w-3.5 mr-1.5" />
                       )}
                       Set PIC Massal
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-[200px] p-0" align="end">
+                  <PopoverContent className="w-[200px] p-0" align="start">
                     <Command>
                       <CommandInput placeholder="Cari engineer..." />
                       <CommandList>
@@ -1326,8 +1388,81 @@ export default function EngineerDetailPage() {
                     </Command>
                   </PopoverContent>
                 </Popover>
-              </>
+              </div>
             )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setOnlyNotUploadedGk((prev) => !prev);
+                setSelectedItemIds([]);
+              }}
+              className={cn(
+                "h-8 text-xs font-medium shrink-0 transition-colors",
+                onlyNotUploadedGk
+                  ? "bg-orange-50 text-orange-700 border-orange-300 hover:bg-orange-100 hover:text-orange-800"
+                  : "bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50",
+              )}
+            >
+              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              Belum Upload GK
+              <Badge
+                variant="secondary"
+                className={cn(
+                  "ml-1.5 h-4 px-1.5 text-[10px] font-semibold",
+                  onlyNotUploadedGk
+                    ? "bg-orange-200/80 text-orange-800 hover:bg-orange-200/80"
+                    : "bg-neutral-100 text-neutral-600 hover:bg-neutral-100",
+                )}
+              >
+                {notUploadedGkCount}
+              </Badge>
+            </Button>
+            <div className="w-full sm:w-[190px] shrink-0">
+              <Select
+                value={picFilter}
+                onValueChange={(value) => {
+                  setPicFilter(value);
+                  setSelectedItemIds([]);
+                }}
+              >
+                <SelectTrigger className="h-8 bg-white text-xs">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <User className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
+                    <SelectValue placeholder="Semua PIC" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">
+                    Semua PIC ({items?.length || 0})
+                  </SelectItem>
+                  {(unassignedPicCount > 0 || picFilter === "unassigned") && (
+                    <SelectItem value="unassigned" className="text-xs">
+                      Belum ada PIC ({unassignedPicCount})
+                    </SelectItem>
+                  )}
+                  {picOptions.map((pic) => (
+                    <SelectItem
+                      key={pic.id}
+                      value={String(pic.id)}
+                      className="text-xs"
+                    >
+                      {pic.name} ({pic.count})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
+              <Input
+                placeholder="Cari item, lantai, ruang..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-8 text-xs bg-white"
+              />
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -1885,26 +2020,20 @@ export default function EngineerDetailPage() {
                   type="text"
                   value={typeof gkFile === "string" ? gkFile : ""}
                   onChange={(e) => setGkFile(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                  placeholder="Paste link here..."
                   className={cn(
                     "text-xs",
                     typeof gkFile === "string" &&
-                      gkFile.trim().length > 0 &&
-                      !isValidGoogleDriveFileUrl(gkFile) &&
+                      isForbiddenGkUrl(gkFile) &&
                       "border-red-500 focus-visible:ring-red-500",
                   )}
                 />
-                {typeof gkFile === "string" &&
-                  gkFile.trim().length > 0 &&
-                  !isValidGoogleDriveFileUrl(gkFile) && (
-                    <p className="text-[11px] text-red-600 leading-snug">
-                      Link harus mengarah ke <strong>file</strong> Google Drive
-                      (bukan folder). Contoh:{" "}
-                      <span className="font-mono break-all">
-                        https://drive.google.com/file/d/.../view?usp=sharing
-                      </span>
-                    </p>
-                  )}
+                {typeof gkFile === "string" && isForbiddenGkUrl(gkFile) && (
+                  <p className="text-[11px] text-red-600 leading-snug">
+                    Link default tidak dapat digunakan. Silakan ganti dengan
+                    link gambar kerja yang sesuai.
+                  </p>
+                )}
               </div>
             ) : (
               <div key="file-input" className="space-y-2">
@@ -1979,7 +2108,8 @@ export default function EngineerDetailPage() {
                 !gkFile ||
                 (gkInputType === "url" &&
                   (typeof gkFile !== "string" ||
-                    !isValidGoogleDriveFileUrl(gkFile)))
+                    !gkFile.trim() ||
+                    isForbiddenGkUrl(gkFile)))
               }
             >
               {uploadGkMutation.isPending && (
@@ -2064,24 +2194,19 @@ export default function EngineerDetailPage() {
                   type="text"
                   value={typeof bulkGkFile === "string" ? bulkGkFile : ""}
                   onChange={(e) => setBulkGkFile(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                  placeholder="Paste link here..."
                   className={cn(
                     "text-xs",
                     typeof bulkGkFile === "string" &&
-                      bulkGkFile.trim().length > 0 &&
-                      !isValidGoogleDriveFileUrl(bulkGkFile) &&
+                      isForbiddenGkUrl(bulkGkFile) &&
                       "border-red-500 focus-visible:ring-red-500",
                   )}
                 />
                 {typeof bulkGkFile === "string" &&
-                  bulkGkFile.trim().length > 0 &&
-                  !isValidGoogleDriveFileUrl(bulkGkFile) && (
+                  isForbiddenGkUrl(bulkGkFile) && (
                     <p className="text-[11px] text-red-600 leading-snug">
-                      Link harus mengarah ke <strong>file</strong> Google Drive
-                      (bukan folder). Contoh:{" "}
-                      <span className="font-mono break-all">
-                        https://drive.google.com/file/d/.../view?usp=sharing
-                      </span>
+                      Link default tidak dapat digunakan. Silakan ganti dengan
+                      link gambar kerja yang sesuai.
                     </p>
                   )}
               </div>
@@ -2143,12 +2268,13 @@ export default function EngineerDetailPage() {
               className="bg-orange-600 hover:bg-orange-700"
               onClick={() => {
                 if (bulkGkInputType === "url") {
-                  if (
-                    typeof bulkGkFile !== "string" ||
-                    !isValidGoogleDriveFileUrl(bulkGkFile)
-                  ) {
+                  if (typeof bulkGkFile !== "string" || !bulkGkFile.trim()) {
+                    toast.error("Link gambar kerja wajib diisi");
+                    return;
+                  }
+                  if (isForbiddenGkUrl(bulkGkFile)) {
                     toast.error(
-                      "Link gambar kerja harus berupa tautan file Google Drive (bukan folder)",
+                      "Link default tidak diperbolehkan. Silakan ganti dengan link gambar kerja yang sesuai.",
                     );
                     return;
                   }
@@ -2178,7 +2304,8 @@ export default function EngineerDetailPage() {
                 !bulkGkFile ||
                 (bulkGkInputType === "url" &&
                   (typeof bulkGkFile !== "string" ||
-                    !isValidGoogleDriveFileUrl(bulkGkFile)))
+                    !bulkGkFile.trim() ||
+                    isForbiddenGkUrl(bulkGkFile)))
               }
             >
               {bulkUploadGkMutation.isPending && (
