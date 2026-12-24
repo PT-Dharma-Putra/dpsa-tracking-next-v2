@@ -1074,14 +1074,14 @@ export default function PerencanaanDetailPage() {
   // Summary Calculations
   const totalItems = items?.length || 0;
   const poDivisiCount = items?.filter(i => i.divisi_id).length || 0;
-  const gambarKerjaCount = items?.filter(i => i.gambar_kerja?.file || i.mdl_item?.link_gambar_kerja).length || 0;
+  const gambarKerjaCount = items?.filter(i => i.gambar_kerja?.file || i.gambar_kerja?.tanpa_gambar || i.mdl_item?.link_gambar_kerja).length || 0;
   const dokubahCount = (project.dokubah?.file || project.dokubah?.file_rekap_dokubah) ? 1 : 0;
   const stokLengkapCount = items?.filter(i => i.bahan_baku?.ketersediaan_stok === 'Tersedia' || i.bahan_baku?.ketersediaan_stok === 'Lengkap').length || 0;
   const stokBelumLengkapCount = totalItems - stokLengkapCount;
   const stokLengkapPercentage = totalItems ? Math.round((stokLengkapCount / totalItems) * 100) : 0;
   const stokBelumLengkapPercentage = totalItems ? Math.round((stokBelumLengkapCount / totalItems) * 100) : 0;
   const isStokTerisi = totalItems > 0 && (items?.every(i => !!i.bahan_baku?.ketersediaan_stok) || false);
-  const perintahProduksiCount = items?.filter(i => i.divisi_id && (i.gambar_kerja?.file || i.mdl_item?.link_gambar_kerja)).length || 0;
+  const perintahProduksiCount = items?.filter(i => i.divisi_id && (i.gambar_kerja?.file || i.gambar_kerja?.tanpa_gambar || i.mdl_item?.link_gambar_kerja)).length || 0;
   
   const totalQtyOrder = items?.reduce((sum, i) => sum + i.jumlah, 0) || 0;
   const totalQtyMasuk = items?.reduce((sum, i) => sum + (i.barang_jadi_masuk?.reduce((s, bj) => s + bj.jumlah, 0) || 0), 0) || 0;
@@ -2298,6 +2298,13 @@ export default function PerencanaanDetailPage() {
                             </a>
                           </Button>
                         </div>
+                      ) : item.gambar_kerja?.tanpa_gambar ? (
+                        <Badge
+                          variant='secondary'
+                          className='text-[10px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200 whitespace-nowrap'
+                        >
+                          Tanpa Gambar
+                        </Badge>
                       ) : (
                         <div className='flex items-center gap-2'>
                           <span className='text-[10px] text-muted-foreground italic'>-</span>

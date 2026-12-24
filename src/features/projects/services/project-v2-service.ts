@@ -920,11 +920,15 @@ export const projectV2Service = {
     itemId: number,
     payload: {
       file?: File | string;
+      tanpa_gambar?: boolean;
       tanggal_mulai?: string;
       tanggal_selesai?: string;
     }
   ) => {
     const formData = new FormData();
+    if (payload.tanpa_gambar !== undefined) {
+      formData.append('tanpa_gambar', payload.tanpa_gambar ? '1' : '0');
+    }
     if (payload.file) formData.append('file', payload.file);
     if (payload.tanggal_mulai)
       formData.append('tanggal_mulai', payload.tanggal_mulai);
@@ -1097,6 +1101,7 @@ export const projectV2Service = {
     itemIds: number[],
     payload: {
       file?: File | string;
+      tanpa_gambar?: boolean;
       tanggal_mulai?: string;
       tanggal_selesai?: string;
     }
@@ -1104,6 +1109,9 @@ export const projectV2Service = {
     try {
       const formData = new FormData();
       itemIds.forEach((id) => formData.append('item_ids[]', id.toString()));
+      if (payload.tanpa_gambar !== undefined) {
+        formData.append('tanpa_gambar', payload.tanpa_gambar ? '1' : '0');
+      }
       if (payload.file) formData.append('file', payload.file);
       if (payload.tanggal_mulai) formData.append('tanggal_mulai', payload.tanggal_mulai);
       if (payload.tanggal_selesai) formData.append('tanggal_selesai', payload.tanggal_selesai);
@@ -1121,6 +1129,9 @@ export const projectV2Service = {
           await Promise.all(
             batch.map((id) => {
               const fd = new FormData();
+              if (payload.tanpa_gambar !== undefined) {
+                fd.append('tanpa_gambar', payload.tanpa_gambar ? '1' : '0');
+              }
               if (payload.file) fd.append('file', payload.file);
               if (payload.tanggal_mulai) fd.append('tanggal_mulai', payload.tanggal_mulai);
               if (payload.tanggal_selesai) fd.append('tanggal_selesai', payload.tanggal_selesai);
@@ -1560,6 +1571,7 @@ export interface ProjectItemV2 {
     tanggal_mulai: string | null;
     tanggal_selesai: string | null;
     file: string | null;
+    tanpa_gambar?: boolean;
   };
   bahan_baku?: BahanBaku;
   produksi?: Produksi;

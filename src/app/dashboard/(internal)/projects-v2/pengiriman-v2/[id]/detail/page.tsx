@@ -2033,8 +2033,12 @@ export default function PerencanaanDetailPage() {
   const totalItems = activeItems.length || 0;
   const poDivisiCount = activeItems.filter((i) => i.divisi_id).length || 0;
   const gambarKerjaCount =
-    activeItems.filter((i) => i.gambar_kerja?.file || i.mdl_item?.link_gambar_kerja)
-      .length || 0;
+    activeItems.filter(
+      (i) =>
+        i.gambar_kerja?.file ||
+        i.gambar_kerja?.tanpa_gambar ||
+        i.mdl_item?.link_gambar_kerja
+    ).length || 0;
   const dokubahCount =
     project.dokubah?.file || project.dokubah?.file_rekap_dokubah ? 1 : 0;
   const stokLengkapCount =
@@ -2056,7 +2060,10 @@ export default function PerencanaanDetailPage() {
   const perintahProduksiCount =
     activeItems.filter(
       (i) =>
-        i.divisi_id && (i.gambar_kerja?.file || i.mdl_item?.link_gambar_kerja)
+        i.divisi_id &&
+        (i.gambar_kerja?.file ||
+          i.gambar_kerja?.tanpa_gambar ||
+          i.mdl_item?.link_gambar_kerja)
     ).length || 0;
 
   const totalQtyOrder = activeItems.reduce((sum, i) => sum + i.jumlah, 0) || 0;
@@ -3213,6 +3220,13 @@ export default function PerencanaanDetailPage() {
                               </a>
                             </Button>
                           </div>
+                        ) : item.gambar_kerja?.tanpa_gambar ? (
+                          <Badge
+                            variant='secondary'
+                            className='text-[10px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200 whitespace-nowrap'
+                          >
+                            Tanpa Gambar
+                          </Badge>
                         ) : (
                           <div className='flex items-center gap-2'>
                             <span className='text-[10px] text-muted-foreground italic'>

@@ -2033,6 +2033,13 @@ export default function PurchasingDetailPage() {
                             </a>
                           </Button>
                         </div>
+                      ) : item.gambar_kerja?.tanpa_gambar ? (
+                        <Badge
+                          variant='secondary'
+                          className='text-[10px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200 whitespace-nowrap'
+                        >
+                          Tanpa Gambar
+                        </Badge>
                       ) : (
                         <span className='text-[10px] text-muted-foreground italic'>
                           -
