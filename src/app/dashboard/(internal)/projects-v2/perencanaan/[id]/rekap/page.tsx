@@ -478,7 +478,7 @@ export default function PerencanaanRekapPage() {
           { v: `${row.volDim.volume} (${row.volDim.dim} ${row.volDim.satuan})`, t: 's', s: dataStyleCenter },
           { v: row.qty, t: 'n', s: dataStyleCenter },
           { v: row.poDivisi, t: 's', s: dataStyleCenter },
-          { v: row.originalItem.gambar_kerja?.file ? 'Ada' : '-', t: 's', s: dataStyleCenter },
+          { v: row.originalItem.gambar_kerja?.file ? 'Ada' : row.originalItem.gambar_kerja?.tanpa_gambar ? 'Tanpa Gambar' : '-', t: 's', s: dataStyleCenter },
           { v: row.produksi.text || '0%', t: 's', s: dataStyleCenter },
           { v: row.packing.text === '-' ? '-' : row.packing.text, t: 's', s: dataStyleCenter },
           { v: row.terkirim.text, t: 's', s: dataStyleCenter },
@@ -884,6 +884,10 @@ export default function PerencanaanRekapPage() {
                             </a>
                           </Button>
                         </div>
+                      ) : row.originalItem.gambar_kerja?.tanpa_gambar ? (
+                        <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200 whitespace-nowrap">
+                          Tanpa Gambar
+                        </span>
                       ) : (
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] text-muted-foreground italic">-</span>

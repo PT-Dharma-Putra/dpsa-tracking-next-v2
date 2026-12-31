@@ -259,7 +259,7 @@ export default function ProjectMonitoringDetailPage() {
           </CardHeader>
           <CardContent className="relative z-10 pt-2">
             <div className="flex items-baseline gap-2">
-              <span className="text-6xl font-black tracking-tighter">{Math.round(progres?.total || 0)}%</span>
+              <span className="text-6xl font-black tracking-tighter">{Math.floor(Number(progres?.total || 0))}%</span>
             </div>
             <div className="mt-8 space-y-2">
               <div className="h-2 w-full bg-white/20 rounded-full overflow-hidden">
@@ -289,7 +289,7 @@ export default function ProjectMonitoringDetailPage() {
                     "text-xs font-bold px-2 py-0.5 rounded-full",
                     getLightColorClass(stage.color)
                   )}>
-                    {Math.round(stage.percent)}%
+                    {Math.floor(Number(stage.percent || 0))}%
                   </span>
                 </div>
                 <div className="mt-4">

@@ -281,7 +281,9 @@ export default function EngineerDetailPage() {
       const picId = Number(picFilter);
       base = base.filter((item) => item.pic_engineer_id === picId);
     }
-    return base.filter((item) => !item.gambar_kerja?.file).length;
+    return base.filter(
+      (item) => !item.gambar_kerja?.file && !item.gambar_kerja?.tanpa_gambar,
+    ).length;
   }, [items, picFilter]);
 
   const filteredItems = React.useMemo(() => {
@@ -297,7 +299,9 @@ export default function EngineerDetailPage() {
     }
 
     if (onlyNotUploadedGk) {
-      result = result.filter((item) => !item.gambar_kerja?.file);
+      result = result.filter(
+        (item) => !item.gambar_kerja?.file && !item.gambar_kerja?.tanpa_gambar,
+      );
     }
 
     if (searchQuery.trim()) {
@@ -559,11 +563,14 @@ export default function EngineerDetailPage() {
   const [gkFile, setGkFile] = React.useState<File | string | null>(null);
   const [gkStart, setGkStart] = React.useState<string>("");
   const [gkEnd, setGkEnd] = React.useState<string>("");
-  const [gkInputType, setGkInputType] = React.useState<"url" | "file">("url");
+  const [gkInputType, setGkInputType] = React.useState<
+    "url" | "file" | "tanpa_gambar"
+  >("url");
 
   const uploadGkMutation = useMutation({
     mutationFn: (payload: {
       file?: File | string;
+      tanpa_gambar?: boolean;
       tanggal_mulai?: string;
       tanggal_selesai?: string;
     }) => projectV2Service.uploadGambarKerja(gkItem!.id, payload),
@@ -596,13 +603,14 @@ export default function EngineerDetailPage() {
   );
   const [bulkGkStart, setBulkGkStart] = React.useState<string>("");
   const [bulkGkEnd, setBulkGkEnd] = React.useState<string>("");
-  const [bulkGkInputType, setBulkGkInputType] = React.useState<"url" | "file">(
-    "url",
-  );
+  const [bulkGkInputType, setBulkGkInputType] = React.useState<
+    "url" | "file" | "tanpa_gambar"
+  >("url");
 
   const bulkUploadGkMutation = useMutation({
     mutationFn: async (payload: {
       file?: File | string;
+      tanpa_gambar?: boolean;
       tanggal_mulai?: string;
       tanggal_selesai?: string;
     }) => {
@@ -669,6 +677,14 @@ export default function EngineerDetailPage() {
 
   const handleGkUpload = () => {
     if (!gkItem) return;
+    if (gkInputType === "tanpa_gambar") {
+      uploadGkMutation.mutate({
+        tanpa_gambar: true,
+        tanggal_mulai: gkStart || undefined,
+        tanggal_selesai: gkEnd || undefined,
+      });
+      return;
+    }
     if (gkInputType === "url") {
       if (typeof gkFile !== "string" || !gkFile.trim()) {
         toast.error("Link gambar kerja wajib diisi");
@@ -691,6 +707,7 @@ export default function EngineerDetailPage() {
       }
     }
     uploadGkMutation.mutate({
+      tanpa_gambar: false,
       file:
         typeof gkFile === "string"
           ? gkFile.trim() || undefined
@@ -706,7 +723,10 @@ export default function EngineerDetailPage() {
     setGkEnd(item.gambar_kerja?.tanggal_selesai || "");
     const fileValue = item.gambar_kerja?.file || null;
 
-    if (fileValue && !fileValue.startsWith("http")) {
+    if (item.gambar_kerja?.tanpa_gambar) {
+      setGkInputType("tanpa_gambar");
+      setGkFile(null);
+    } else if (fileValue && !fileValue.startsWith("http")) {
       setGkInputType("file");
       setGkFile(fileValue);
     } else {
@@ -731,7 +751,10 @@ export default function EngineerDetailPage() {
   const totalItems = items?.length || 0;
   const gambarKerjaCount =
     items?.filter(
-      (item) => item.gambar_kerja?.file || item.mdl_item?.link_gambar_kerja,
+      (item) =>
+        item.gambar_kerja?.file ||
+        item.gambar_kerja?.tanpa_gambar ||
+        item.mdl_item?.link_gambar_kerja,
     ).length || 0;
 
   React.useEffect(() => {
@@ -1860,6 +1883,24 @@ export default function EngineerDetailPage() {
                               <Pencil className="h-4 w-4" />
                             </Button>
                           </div>
+                        ) : item.gambar_kerja?.tanpa_gambar ? (
+                          <div className="flex items-center gap-1">
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200 whitespace-nowrap"
+                            >
+                              Tanpa Gambar
+                            </Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-orange-600 hover:bg-orange-50"
+                              onClick={() => openGkUpload(item)}
+                              title="Edit Gambar Kerja"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         ) : (
                           <Button
                             variant="ghost"
@@ -2011,9 +2052,30 @@ export default function EngineerDetailPage() {
                 >
                   Upload File
                 </button>
+                <button
+                  type="button"
+                  className={`flex-1 text-xs py-1.5 rounded-sm transition-colors ${gkInputType === "tanpa_gambar" ? "bg-white shadow-sm font-semibold text-neutral-900" : "text-neutral-500 hover:text-neutral-700"}`}
+                  onClick={() => {
+                    setGkInputType("tanpa_gambar");
+                    setGkFile(null);
+                  }}
+                >
+                  Tanpa Gambar
+                </button>
               </div>
             </div>
-            {gkInputType === "url" ? (
+            {gkInputType === "tanpa_gambar" ? (
+              <div
+                key="tanpa-gambar-info"
+                className="rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 text-xs text-neutral-600 leading-relaxed"
+              >
+                Item ini akan ditandai sebagai{" "}
+                <strong className="text-neutral-800">Tanpa Gambar</strong>{" "}
+                (tidak memerlukan gambar kerja) dan otomatis terhitung selesai
+                pada progres gambar kerja. Tanggal mulai &amp; selesai bersifat
+                opsional.
+              </div>
+            ) : gkInputType === "url" ? (
               <div key="url-input" className="space-y-2">
                 <Label>Link Gambar Kerja</Label>
                 <Input
@@ -2103,13 +2165,14 @@ export default function EngineerDetailPage() {
               onClick={handleGkUpload}
               disabled={
                 uploadGkMutation.isPending ||
-                !gkStart ||
-                !gkEnd ||
-                !gkFile ||
-                (gkInputType === "url" &&
-                  (typeof gkFile !== "string" ||
-                    !gkFile.trim() ||
-                    isForbiddenGkUrl(gkFile)))
+                (gkInputType !== "tanpa_gambar" &&
+                  (!gkStart ||
+                    !gkEnd ||
+                    !gkFile ||
+                    (gkInputType === "url" &&
+                      (typeof gkFile !== "string" ||
+                        !gkFile.trim() ||
+                        isForbiddenGkUrl(gkFile)))))
               }
             >
               {uploadGkMutation.isPending && (
@@ -2185,9 +2248,33 @@ export default function EngineerDetailPage() {
                 >
                   Upload File
                 </button>
+                <button
+                  type="button"
+                  className={`flex-1 text-xs py-1.5 rounded-sm transition-colors ${bulkGkInputType === "tanpa_gambar" ? "bg-white shadow-sm font-semibold text-neutral-900" : "text-neutral-500 hover:text-neutral-700"}`}
+                  onClick={() => {
+                    setBulkGkInputType("tanpa_gambar");
+                    setBulkGkFile(null);
+                  }}
+                >
+                  Tanpa Gambar
+                </button>
               </div>
             </div>
-            {bulkGkInputType === "url" ? (
+            {bulkGkInputType === "tanpa_gambar" ? (
+              <div
+                key="bulk-tanpa-gambar-info"
+                className="rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 text-xs text-neutral-600 leading-relaxed"
+              >
+                Seluruh{" "}
+                <strong className="text-neutral-800">
+                  {selectedItemIds.length} item terpilih
+                </strong>{" "}
+                akan ditandai sebagai{" "}
+                <strong className="text-neutral-800">Tanpa Gambar</strong> dan
+                otomatis terhitung selesai pada progres gambar kerja. Tanggal
+                mulai &amp; selesai bersifat opsional.
+              </div>
+            ) : bulkGkInputType === "url" ? (
               <div key="bulk-url-input" className="space-y-2">
                 <Label>Link Gambar Kerja</Label>
                 <Input
@@ -2267,6 +2354,14 @@ export default function EngineerDetailPage() {
             <Button
               className="bg-orange-600 hover:bg-orange-700"
               onClick={() => {
+                if (bulkGkInputType === "tanpa_gambar") {
+                  bulkUploadGkMutation.mutate({
+                    tanpa_gambar: true,
+                    tanggal_mulai: bulkGkStart || undefined,
+                    tanggal_selesai: bulkGkEnd || undefined,
+                  });
+                  return;
+                }
                 if (bulkGkInputType === "url") {
                   if (typeof bulkGkFile !== "string" || !bulkGkFile.trim()) {
                     toast.error("Link gambar kerja wajib diisi");
@@ -2289,6 +2384,7 @@ export default function EngineerDetailPage() {
                   }
                 }
                 bulkUploadGkMutation.mutate({
+                  tanpa_gambar: false,
                   file:
                     typeof bulkGkFile === "string"
                       ? bulkGkFile.trim() || undefined
@@ -2299,13 +2395,14 @@ export default function EngineerDetailPage() {
               }}
               disabled={
                 bulkUploadGkMutation.isPending ||
-                !bulkGkStart ||
-                !bulkGkEnd ||
-                !bulkGkFile ||
-                (bulkGkInputType === "url" &&
-                  (typeof bulkGkFile !== "string" ||
-                    !bulkGkFile.trim() ||
-                    isForbiddenGkUrl(bulkGkFile)))
+                (bulkGkInputType !== "tanpa_gambar" &&
+                  (!bulkGkStart ||
+                    !bulkGkEnd ||
+                    !bulkGkFile ||
+                    (bulkGkInputType === "url" &&
+                      (typeof bulkGkFile !== "string" ||
+                        !bulkGkFile.trim() ||
+                        isForbiddenGkUrl(bulkGkFile)))))
               }
             >
               {bulkUploadGkMutation.isPending && (

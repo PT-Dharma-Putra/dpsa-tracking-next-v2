@@ -131,9 +131,16 @@ export default function ParentProjectsPage() {
   // Search & Filter State
   const [search, setSearch] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [marketingFilter, setMarketingFilter] = React.useState<string>('all');
   const [pakaiDesainFilter, setPakaiDesainFilter] = React.useState<string>('all');
   const [page, setPage] = React.useState(1);
   const [perPage, setPerPage] = React.useState(10);
+
+  // Query Marketings for Filter Dropdown
+  const { data: marketings = [] } = useQuery({
+    queryKey: ['parent-project-marketings'],
+    queryFn: () => parentProjectService.getMarketings(),
+  });
 
   // Debounce search
   React.useEffect(() => {
@@ -149,6 +156,7 @@ export default function ParentProjectsPage() {
     page,
     per_page: perPage,
     search: debouncedSearch || undefined,
+    marketing_id: marketingFilter !== 'all' ? marketingFilter : undefined,
     pakai_desain: pakaiDesainFilter !== 'all' ? pakaiDesainFilter : undefined,
   };
 
@@ -345,6 +353,28 @@ export default function ParentProjectsPage() {
                 />
               </div>
 
+              <div className="w-full sm:w-[175px] shrink-0">
+                <Select
+                  value={marketingFilter}
+                  onValueChange={(val) => {
+                    setMarketingFilter(val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full h-8 text-xs bg-white border-neutral-200">
+                    <SelectValue placeholder="Semua Marketing" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs">Semua Marketing</SelectItem>
+                    {marketings.map((m) => (
+                      <SelectItem key={m.id} value={m.id.toString()} className="text-xs">
+                        {m.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="w-full sm:w-[160px] shrink-0">
                 <Select
                   value={pakaiDesainFilter}
@@ -353,7 +383,7 @@ export default function ParentProjectsPage() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-8 text-xs bg-white border-neutral-200">
+                  <SelectTrigger className="w-full h-8 text-xs bg-white border-neutral-200">
                     <SelectValue placeholder="Semua Desain" />
                   </SelectTrigger>
                   <SelectContent>

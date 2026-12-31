@@ -76,6 +76,47 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
+function validateGoogleDriveFileUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 'Link file hasil desain wajib diisi';
+  }
+  if (!/^https?:\/\/.+/i.test(trimmed)) {
+    return 'Link file hasil desain harus diawali http:// atau https://';
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return 'Format link file hasil desain tidak valid';
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'drive.google.com') {
+    return 'Link harus berupa link file Google Drive (contoh: https://drive.google.com/file/d/.../view)';
+  }
+
+  const path = parsed.pathname;
+  if (
+    /^\/drive\/(?:u\/\d+\/)?folders\//i.test(path) ||
+    /^\/(?:folderview|embeddedfolderview)(?:\/|$)/i.test(path)
+  ) {
+    return 'Tidak dapat menggunakan link folder Google Drive. Harap masukkan link file Google Drive (contoh: https://drive.google.com/file/d/.../view)';
+  }
+
+  const isFileLink = /^\/file\/(?:u\/\d+\/)?d\/[a-zA-Z0-9_-]{5,}(?:\/.*)?$/i.test(path);
+  const isUcFileLink =
+    /^\/uc\/?$/i.test(path) &&
+    /^[a-zA-Z0-9_-]{5,}$/.test(parsed.searchParams.get('id') || '');
+
+  if (!isFileLink && !isUcFileLink) {
+    return 'Format link tidak valid. Harap masukkan link file Google Drive (contoh: https://drive.google.com/file/d/.../view)';
+  }
+
+  return null;
+}
+
 export default function OrderDesainDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -233,11 +274,9 @@ export default function OrderDesainDetailPage() {
         throw new Error('Tanggal selesai pengerjaan wajib diisi');
       }
       const trimmedLink = progresFile.trim();
-      if (!trimmedLink) {
-        throw new Error('Link file hasil desain wajib diisi');
-      }
-      if (!/^https?:\/\/.+/i.test(trimmedLink)) {
-        throw new Error('Link file hasil desain harus diawali http:// atau https://');
+      const fileLinkError = validateGoogleDriveFileUrl(trimmedLink);
+      if (fileLinkError) {
+        throw new Error(fileLinkError);
       }
       return orderDesainService.uploadProgres(orderId, {
         tanggal_mulai: progresTglMulai,
@@ -1258,23 +1297,41 @@ export default function OrderDesainDetailPage() {
             </div>
 
             {/* Link File Hasil Desain */}
-            <div className="space-y-1.5">
-              <Label htmlFor="modal-file-hasil" className="text-xs font-semibold text-slate-700">
-                Link File Hasil Desain <span className="text-rose-500">*</span>
-              </Label>
-              <Input
-                id="modal-file-hasil"
-                type="url"
-                required
-                placeholder="https://drive.google.com/..."
-                value={progresFile}
-                onChange={(e) => setProgresFile(e.target.value)}
-                className="text-sm"
-              />
-              <p className="text-[11px] text-slate-400">
-                Masukkan link file pdf hasil desain yang sudah diupload ke google drive.
-              </p>
-            </div>
+            {(() => {
+              const progresFileError = progresFile.trim()
+                ? validateGoogleDriveFileUrl(progresFile)
+                : null;
+              return (
+                <div className="space-y-1.5">
+                  <Label htmlFor="modal-file-hasil" className="text-xs font-semibold text-slate-700">
+                    Link File Hasil Desain <span className="text-rose-500">*</span>
+                  </Label>
+                  <Input
+                    id="modal-file-hasil"
+                    type="url"
+                    required
+                    placeholder="https://drive.google.com/file/d/.../view"
+                    value={progresFile}
+                    onChange={(e) => setProgresFile(e.target.value)}
+                    aria-invalid={!!progresFileError}
+                    className={cn(
+                      'text-sm',
+                      progresFileError && 'border-rose-500 focus-visible:ring-rose-500'
+                    )}
+                  />
+                  {progresFileError ? (
+                    <p className="text-[11px] text-rose-600 flex items-start gap-1">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>{progresFileError}</span>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      Masukkan link file Google Drive hasil desain (bukan link folder). Contoh: https://drive.google.com/file/d/.../view
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Keterangan */}
             <div className="space-y-1.5">
@@ -1311,12 +1368,9 @@ export default function OrderDesainDetailPage() {
                   toast.error('Tanggal selesai pengerjaan wajib diisi');
                   return;
                 }
-                if (!progresFile.trim()) {
-                  toast.error('Link file hasil desain wajib diisi');
-                  return;
-                }
-                if (!/^https?:\/\/.+/i.test(progresFile.trim())) {
-                  toast.error('Link file hasil desain harus diawali http:// atau https://');
+                const fileLinkError = validateGoogleDriveFileUrl(progresFile);
+                if (fileLinkError) {
+                  toast.error(fileLinkError);
                   return;
                 }
                 uploadProgresMutation.mutate();

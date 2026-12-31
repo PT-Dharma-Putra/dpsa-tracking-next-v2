@@ -5870,7 +5870,7 @@ export function ProjectsV2Table({
                           <TableCell>
                             {project.progres_kerja ? (
                               <span className='text-sm font-black text-blue-600 tabular-nums'>
-                                {Math.round(project.progres_kerja.total)}%
+                                {Math.floor(Number(project.progres_kerja.total || 0))}%
                               </span>
                             ) : (
                               <span className='text-muted-foreground italic text-xs'>
@@ -6155,14 +6155,14 @@ export function ProjectsV2Table({
                       {showPiutang && (
                         <TableCell className="text-center">
                           <span className='text-xs font-bold text-neutral-700'>
-                            {Math.round(project.progres_produksi || 0)}%
+                            {Math.floor(Number(project.progres_produksi || 0))}%
                           </span>
                         </TableCell>
                       )}
                       {showPiutang && (
                         <TableCell className="text-center">
                           <span className='text-xs font-bold text-neutral-700'>
-                            {Math.round(project.progres_kerja?.pengiriman || 0)}%
+                            {Math.floor(Number(project.progres_kerja?.pengiriman || 0))}%
                           </span>
                         </TableCell>
                       )}
@@ -6843,7 +6843,7 @@ export function ProjectsV2Table({
                                   : 'text-cyan-600'
                               )}
                             >
-                              {Math.round(project.progres_kerja.produksi)}%
+                              {Math.floor(Number(project.progres_kerja.produksi || 0))}%
                             </span>
                           ) : (
                             <span className='text-muted-foreground italic text-xs'>
@@ -6886,7 +6886,7 @@ export function ProjectsV2Table({
                                   : 'text-blue-600'
                               )}
                             >
-                              {Math.round(project.progres_kerja.pengiriman)}%
+                              {Math.floor(Number(project.progres_kerja.pengiriman || 0))}%
                             </span>
                           ) : (
                             <span className='text-muted-foreground italic text-xs'>
@@ -6901,7 +6901,7 @@ export function ProjectsV2Table({
                             <TableCell>
                               {project.progres_kerja ? (
                                 <span className='text-sm font-black text-blue-600 tabular-nums'>
-                                  {Math.round(project.progres_kerja.total)}%
+                                  {Math.floor(Number(project.progres_kerja.total || 0))}%
                                 </span>
                               ) : (
                                 <span className='text-muted-foreground italic text-xs'>
@@ -7379,14 +7379,14 @@ export function ProjectsV2Table({
                       {(showProduksi || showPurchasing) && (
                         <TableCell className="text-center">
                           <span className='text-xs font-bold text-neutral-700'>
-                            {Math.round(project.progres_produksi || 0)}%
+                            {Math.floor(Number(project.progres_produksi || 0))}%
                           </span>
                         </TableCell>
                       )}
                       {showPurchasing && (
                         <TableCell className="text-center">
                           <span className='text-xs font-bold text-neutral-700'>
-                            {Math.round(project.progres_kerja?.pengiriman || 0)}%
+                            {Math.floor(Number(project.progres_kerja?.pengiriman || 0))}%
                           </span>
                         </TableCell>
                       )}
