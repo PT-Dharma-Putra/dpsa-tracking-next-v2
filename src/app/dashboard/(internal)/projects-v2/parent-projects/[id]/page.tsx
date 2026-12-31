@@ -170,9 +170,7 @@ export default function ParentProjectDetailPage() {
   };
 
   const handleOpenOrderDesain = () => {
-    const todayStr = format(new Date(), 'yyyyMMdd');
-    const defaultNo = `OD/${todayStr}/${parentId}/01`;
-    setOrderNoOrder(defaultNo);
+    setOrderNoOrder('000/ORDER/MKT-XXX');
     setOrderTanggalOrder(format(new Date(), 'yyyy-MM-dd'));
     setOrderJenisOrder(['1']);
     setOrderTargetAcuan('');
@@ -481,7 +479,7 @@ export default function ParentProjectDetailPage() {
         throw new Error('Pilih minimal satu jenis order (Desain Interior atau Desain Furniture)');
       }
       return orderDesainService.createOrderDesain(parentId, {
-        no_order: orderNoOrder.trim(),
+        no_order: orderNoOrder.trim().toUpperCase(),
         tanggal_order: orderTanggalOrder || null,
         jenis_order: orderJenisOrder,
         target_acuan: orderTargetAcuan || null,
@@ -1641,10 +1639,10 @@ export default function ParentProjectDetailPage() {
                 </Label>
                 <Input
                   id="no-order"
-                  placeholder="Contoh: XXX/ORDER/MKT-YYY"
+                  placeholder="000/ORDER/MKT-XXX"
                   value={orderNoOrder}
-                  onChange={(e) => setOrderNoOrder(e.target.value)}
-                  className="text-sm font-mono border-neutral-200"
+                  onChange={(e) => setOrderNoOrder(e.target.value.toUpperCase())}
+                  className="text-sm font-mono uppercase border-neutral-200"
                 />
               </div>
 
