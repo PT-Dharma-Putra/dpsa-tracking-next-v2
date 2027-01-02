@@ -19,6 +19,9 @@ import {
   Eye,
   Check,
   ChevronsUpDown,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -82,6 +85,7 @@ export default function PengirimanPage() {
   const [page, setPage] = React.useState(1);
   const [perPage, setPerPage] = React.useState(10);
   const [setrimStatus, setSetrimStatus] = React.useState<'all' | 'missing'>('all');
+  const [tanggalSortOrder, setTanggalSortOrder] = React.useState<'asc' | 'desc' | null>(null);
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
   const [clientPopoverOpen, setClientPopoverOpen] = React.useState(false);
@@ -112,7 +116,7 @@ export default function PengirimanPage() {
     isError: isShipmentsError,
     refetch: refetchShipments,
   } = useQuery({
-    queryKey: ['pengiriman', page, debouncedSearch, clientId, perPage, setrimStatus, month, year],
+    queryKey: ['pengiriman', page, debouncedSearch, clientId, perPage, setrimStatus, month, year, tanggalSortOrder],
     queryFn: () =>
       PengirimanService.getPengiriman({
         page,
@@ -122,8 +126,18 @@ export default function PengirimanPage() {
         setrim_status: setrimStatus,
         month: month === 'all' ? undefined : Number(month),
         year: year === 'all' ? undefined : Number(year),
+        sort_by: tanggalSortOrder ? 'tanggal' : undefined,
+        sort_order: tanggalSortOrder ?? undefined,
       }),
   });
+
+  const handleToggleTanggalSort = () => {
+    setTanggalSortOrder((prev) =>
+      prev === null ? 'desc' : prev === 'desc' ? 'asc' : null
+    );
+    setPage(1);
+    setSelectedIds([]);
+  };
 
   const currentShipments = shipmentsData?.data || [];
   const currentIds = currentShipments.map((s) => s.id);
@@ -458,7 +472,40 @@ export default function PengirimanPage() {
                       aria-label='Pilih semua pengiriman'
                     />
                   </th>
-                  <th>Tanggal</th>
+                  <th
+                    aria-sort={
+                      tanggalSortOrder === 'asc'
+                        ? 'ascending'
+                        : tanggalSortOrder === 'desc'
+                        ? 'descending'
+                        : 'none'
+                    }
+                  >
+                    <button
+                      type='button'
+                      onClick={handleToggleTanggalSort}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 uppercase tracking-wider transition-colors hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500',
+                        tanggalSortOrder && 'text-orange-700'
+                      )}
+                      title={
+                        tanggalSortOrder === 'desc'
+                          ? 'Urutkan tanggal: terlama ke terbaru'
+                          : tanggalSortOrder === 'asc'
+                          ? 'Reset urutan tanggal'
+                          : 'Urutkan tanggal: terbaru ke terlama'
+                      }
+                    >
+                      <span>Tanggal</span>
+                      {tanggalSortOrder === 'desc' ? (
+                        <ArrowDown className='h-3.5 w-3.5' aria-hidden='true' />
+                      ) : tanggalSortOrder === 'asc' ? (
+                        <ArrowUp className='h-3.5 w-3.5' aria-hidden='true' />
+                      ) : (
+                        <ArrowUpDown className='h-3.5 w-3.5 opacity-60' aria-hidden='true' />
+                      )}
+                    </button>
+                  </th>
                   <th>Client</th>
                   <th>Surat Jalan</th>
                   <th>Supir & Kendaraan</th>

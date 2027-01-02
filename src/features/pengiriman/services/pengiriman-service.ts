@@ -125,6 +125,8 @@ export const PengirimanService = {
     setrim_status?: 'all' | 'missing';
     month?: number;
     year?: number;
+    sort_by?: 'tanggal' | 'created_at';
+    sort_order?: 'asc' | 'desc';
   }): Promise<{
     data: Pengiriman[];
     current_page: number;
